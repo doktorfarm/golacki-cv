@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
-//  Cała treść strony w jednym miejscu. Edytuj tutaj, nie w komponentach.
-//  Pola z wartością `null` lub `TODO` pokazują się na stronie jako
-//  przerywane „miejsca do uzupełnienia”.
+//  All site copy in one place. Edit here, not in the components.
+//  Fields set to `null` or `TODO` show on the dev server as dashed
+//  "to fill in" placeholders.
 // ─────────────────────────────────────────────────────────────
 
 export const TODO = null
@@ -9,111 +9,112 @@ export const TODO = null
 export const person = {
   name: 'Krzysztof Gołacki',
   short: 'K. Gołacki',
-  roles: 'Student medycyny, przyszły kardiochirurg, twórca narzędzi',
-  city: 'Gdańsk, PL',
+  roles: 'Medical student, future cardiac surgeon, tool builder',
+  city: 'Gdańsk, Poland',
   email: 'ja@golacki.pl',
   cvUrl: 'assets/Krzysztof-Golacki-CV.pdf',
-  cvNote: 'Publikacje, staże, certyfikaty. PDF, 4 strony',
+  cvNote: 'Publications, internships, certificates. PDF in Polish, 4 pages',
 }
 
 export const hero = {
-  kicker: 'student medycyny, przyszły kardiochirurg',
-  // Zmieniają się po kolei obok nazwiska
-  roles: ['przyszły kardiochirurg', 'student medycyny', 'magister farmacji', 'twórca aplikacji'],
-  claim: 'Idę w stronę kardiochirurgii. Po drodze buduję narzędzia.',
-  // Ten sam nagłówek podzielony na wersy (każdy wjeżdża osobno)
-  lines: ['Idę w stronę', 'kardiochirurgii.', 'Po drodze buduję', 'narzędzia.'],
-  lead: 'Studiuję medycynę, żeby zostać kardiochirurgiem dziecięcym. Pierwsze doświadczenie zebrałem na oddziale kardiochirurgii dziecięcej. Równolegle buduję aplikacje dla lekarzy, badaczy i studentów.',
-  // Krótkie fakty pod nagłówkiem
+  kicker: 'medical student, future cardiac surgeon',
+  // Cycle one by one next to the name
+  roles: ['future cardiac surgeon', 'medical student', 'MPharm', 'app builder'],
+  claim: 'Heading for cardiac surgery. Building tools along the way.',
+  // The same headline split into lines (each slides in on its own)
+  lines: ['Heading for', 'cardiac surgery.', 'Building tools', 'along the way.'],
+  lead: 'I study medicine to become a paediatric cardiac surgeon. I gained my first experience on a paediatric cardiac surgery ward. Alongside, I build apps for doctors, researchers and students.',
+  // Short facts under the headline
   facts: [
-    ['V rok', 'kierunku lekarskiego, GUMed'],
-    ['2 × mgr', 'farmacja i biologia'],
-    ['3 badania', 'kliniczne w LabCorp: onkologia, pulmonologia'],
-    ['4 publikacje', 'naukowe, m.in. Pharmaceutics i Molecules'],
+    ['5th year', 'of medicine, Medical University of Gdańsk'],
+    ['2 × MSc', 'pharmacy and biology'],
+    ['3 trials', 'clinical, at LabCorp: oncology, pulmonology'],
+    ['4 papers', 'incl. Pharmaceutics and Molecules'],
   ],
   seeking: {
-    label: 'Dokąd zmierzam',
-    text: 'Chcę zostać kardiochirurgiem dziecięcym. Pierwsze doświadczenie zebrałem na oddziale kardiochirurgii dziecięcej, a dziś łączę studia medyczne z pracą w aptece, badaniami klinicznymi i budowaniem narzędzi. Do współpracy wnoszę znajomość pacjenta, leku i danych z badań, dokładną dokumentację oraz narzędzia, które zdejmują z zespołu ręczną pracę.',
+    label: 'Where I am heading',
+    text: 'I want to become a paediatric cardiac surgeon. I gained my first experience on a paediatric cardiac surgery ward, and today I combine medical school with work in a pharmacy, clinical research and building tools. I bring knowledge of the patient, the drug and the trial data, careful documentation, and tools that take manual work off the team.',
   },
 }
 
-export const marquee = ['Kardiochirurgia', 'Medycyna', 'Farmacja', 'Badania kliniczne', 'Health-tech', 'Medical writing', 'Genetyka']
+export const marquee = ['Cardiac surgery', 'Medicine', 'Pharmacy', 'Clinical trials', 'Health tech', 'Medical writing', 'Genetics']
 
 export const projects = [
   {
     key: 'gen',
     name: ['Gen', 'Code'],
-    meta: ['Genetyka kliniczna', 'Web app, wersja testowa'],
+    meta: ['Clinical genetics', 'Web app, beta'],
     url: 'https://doktorfarm.github.io/gencode/',
     description:
-      'Prowadzi od wariantu DNA do raportu klinicznego w jednym miejscu: analiza wariantu, rodowód do czterech pokoleń i klasyfikacja ACMG. Oddziela fakty z laboratorium od wnioskowania klinicznego, a każde kryterium ma podane źródło.',
-    tags: ['Klasyfikacja ACMG', 'Rodowód I–IV', 'ClinVar, gnomAD', 'PL / EN'],
+      'Takes a genetic test result from DNA variant to clinical report in one place: ACMG classification, a pedigree of up to four generations and a testing plan for relatives. It keeps laboratory facts apart from clinical inference, and every criterion shows its source.',
+    tags: ['ACMG classification', 'Pedigree I–IV', 'ClinVar, gnomAD, PubMed', 'PL / EN'],
     tech: [],
     points: [
-      'Ten sam wynik w trzech raportach: klinicznym, badawczym i dla pacjenta',
-      'Dowody z ClinVar i gnomAD połączone z modelem 3D białka (AlphaFold)',
-      'Karta informacyjna dla pacjenta napisana prostym językiem',
+      'Each case in six tabs: result, family, next steps, literature, for the patient and technical details',
+      'Literature from PubMed (human studies only): new reports, case reports, reviews and guidelines, sorted by date or citations',
+      'An AI-written report is reviewed and corrected before it is shown, and its record says what came from AI, rules or databases',
+      'A plain-language report and a printable patient sheet, shared by link with no server',
     ],
     shots: {
       desktop: [
-        ['gencode-app', 'Workspace GenCode: przypadek NF1 z klasyfikacją ACMG, frakcją allelu i ryzykiem dziedziczenia'],
-        ['gencode-start', 'Strona główna GenCode z hasłem „Od wariantu DNA do raportu klinicznego”'],
+        ['gencode-app', 'GenCode workspace: NF1 case on the Result tab with ACMG class 5, allele fraction and inheritance risk'],
+        ['gencode-start', 'GenCode home page with the headline “From DNA variant to clinical report”'],
       ],
       phone: 'gencode-phone',
-      phoneAlt: 'GenCode na telefonie: przypadek NF1 z kryterium PVS1 i klasą patogenności',
+      phoneAlt: 'GenCode on a phone: NF1 case with the tab bar, PVS1 criterion and pathogenicity class',
     },
   },
   {
     key: 'start',
     name: ['Start', 'ownia'],
-    meta: ['Dla studentów I roku', 'Web app, PWA'],
-    url: TODO, // publiczny adres po wdrożeniu (lokalnie: localhost:5173/welcome)
+    meta: ['For first-year students', 'Web app, PWA'],
+    url: TODO, // public address once deployed (locally: localhost:5173/welcome)
     description:
-      'Przewodnik po pierwszych tygodniach studiów, pilotaż dla I roku GUMed. Codziennie jeden krótki krok, mapa kampusu, wydarzenia z biletem QR i mentor ze starszego roku. Osobne panele dla studenta, mentora, prowadzącego i administratora, który widzi wyłącznie dane zbiorcze.',
-    tags: ['Onboarding', 'Mentoring', 'Tryb offline', 'PL / EN'],
+      'A guide to the first weeks of university, piloted with first-year students at the Medical University of Gdańsk. One short step a day, a campus map, events with QR tickets and a mentor from an older year. Separate dashboards for the student, mentor, teacher and an administrator who sees aggregate data only.',
+    tags: ['Onboarding', 'Mentoring', 'Offline mode', 'PL / EN'],
     tech: ['React', 'TypeScript', 'Vite', 'React Router'],
-    // Krótkie konkrety pod opisem
+    // Short specifics under the description
     points: [
-      'Plan wdrożenia w trzech fazach: przed startem, pierwszy tydzień, pierwszy miesiąc',
-      'Cztery role z osobnymi panelami i uprawnieniami',
-      'Mentor nie widzi ocen ani danych osobowych studenta',
-      'Interfejs po polsku i angielsku, jasny i ciemny motyw',
+      'An onboarding plan in three phases: before the start, first week, first month',
+      'Four roles with their own dashboards and permissions',
+      'The mentor never sees the student’s grades or personal data',
+      'Interface in Polish and English, light and dark theme',
     ],
-    // Zrzuty ekranu: nazwy z media/ (npm run images)
+    // Screenshots: names from media/ (npm run images)
     shots: {
-      // kilka zrzutów zmienia się w jednej ramce
+      // several screenshots rotate in one frame
       desktop: [
-        ['startownia-panel', 'Panel studenta w aplikacji Startownia: powitanie, pytanie o samopoczucie i postęp planu wdrożenia'],
-        ['startownia-start', 'Strona powitalna Startowni z izometrycznym kampusem'],
+        ['startownia-panel', 'Student dashboard in Startownia: greeting, a mood check-in and onboarding plan progress'],
+        ['startownia-start', 'Startownia welcome page with an isometric campus'],
       ],
       phone: 'startownia-plan',
-      phoneAlt: 'Startownia na telefonie: plan wdrożenia podzielony na trzy fazy',
+      phoneAlt: 'Startownia on a phone: onboarding plan split into three phases',
     },
   },
   {
     key: 'inf',
     name: ['Infect', 'io'],
-    meta: ['Dla studentów medycyny', 'Web app, nauka powtórkowa'],
+    meta: ['For medical students', 'Web app, spaced repetition'],
     url: 'https://doktorfarm.github.io/infectio/app/',
     description:
-      'Aplikacja do nauki chorób zakaźnych w quizach A–E na bazie 406 pytań z oznaczonym źródłem. Wynik widać od razu, błędne pytania wracają po 10 minutach, a dobre po 3 dniach. Pytania i odpowiedzi są tasowane, a postęp zostaje w przeglądarce albo przenosi się kodem QR na drugie urządzenie.',
-    tags: ['Quiz ABCDE', 'Powtórki', 'Mieszanie pytań', 'Choroby zakaźne'],
+      'An app for learning infectious diseases through A–E quizzes, built on 406 questions with a marked source. You see the result at once; missed questions come back after 10 minutes and correct ones after 3 days. Questions and answers are shuffled, and progress stays in the browser or moves to another device with a QR code.',
+    tags: ['A–E quiz', 'Spaced repetition', 'Shuffled questions', 'Infectious diseases'],
     tech: [],
     points: [
-      'Pięć odpowiedzi A–E, losowa kolejność pytań i odpowiedzi oraz tryb „Mieszany zestaw”',
-      'Kalendarz powtórek: dobra odpowiedź wraca po 3 dniach, błędna po 10 minutach',
-      'Synchronizacja kodem lub QR, bez konta i bez adresu e-mail',
-      'Klucze odpowiedzi przejrzał asystent AI. To materiał edukacyjny, nie recenzja kliniczna',
+      'Five answers A–E, random order of questions and answers, and a “Mixed set” mode',
+      'Review schedule: a correct answer returns after 3 days, a wrong one after 10 minutes',
+      'Sync by code or QR, with no account and no e-mail address',
+      'Answer keys were checked by an AI assistant. This is study material, not a clinical review',
     ],
     shots: {
-      desktop: [['infectio-screens', 'Infectio na telefonie: pulpit z kafelkami quizu i mieszanego zestawu, pytanie quizowe z zaznaczoną odpowiedzią oraz karta synchronizacji z kodem QR']],
+      desktop: [['infectio-screens', 'Infectio on a phone: dashboard with quiz and mixed-set tiles, a quiz question with a selected answer, and the sync card with a QR code']],
     },
   },
   {
     key: 'cal',
-    draft: true, // niewidoczny na stronie, dopóki nie ma opisu i zrzutów
+    draft: true, // hidden on the site until it has a description and screenshots
     name: ['Calendat', 'Stud'],
-    meta: ['Dla studentów', 'Web app'],
+    meta: ['For students', 'Web app'],
     url: TODO,
     description: TODO,
     tags: [],
@@ -122,102 +123,102 @@ export const projects = [
 ]
 
 export const about = {
-  text: 'Jestem studentem V roku medycyny oraz magistrem farmacji i biologii. Przede wszystkim chcę zostać kardiochirurgiem dziecięcym. Pracowałem przy łóżku pacjenta na kardiochirurgii dziecięcej, w CRO, jako medical writer i w aptece. Dlatego wiem, jak wygląda problem z każdej strony, zanim zacznę budować rozwiązanie.',
+  text: 'I am a fifth-year medical student with master’s degrees in pharmacy and biology. Above all, I want to become a paediatric cardiac surgeon. I have worked at the bedside in paediatric cardiac surgery, at a CRO, as a medical writer and in a pharmacy. So I know what a problem looks like from every side before I start building a solution.',
 }
 
-// `to: null` = „dziś”
+// `to: null` = "now"
 export const experience = [
-  { from: '2025', to: null, role: 'Dyrektor operacyjny', org: 'Sarovi, Warszawa', tag: 'Biznes' },
-  { from: '2025', to: '2026', role: 'Medical Writer', org: 'Centrum Wsparcia Badań Klinicznych GUMed', tag: 'Badania' },
-  { from: '2025', role: 'Asystent lekarza', org: 'Oddział Kardiochirurgii Dziecięcej, Szpital im. św. Wojciecha', tag: 'Klinika' },
-  { from: '2024', to: null, role: 'Farmaceuta', org: 'Apteka Gemini, Gdańsk', tag: 'Farmacja' },
-  { from: '2024', to: '2026', role: 'Farmaceuta nadzorujący', org: 'Apteka pod Wagą, Zwoleń', tag: 'Farmacja' },
-  { from: '2021', to: '2022', role: 'Project Coordinator', org: 'LabCorp (Covance), Warszawa', tag: 'CRO' },
-  { from: '2016', to: '2021', role: 'Biolog', org: 'Gdański Uniwersytet Medyczny', tag: 'Laboratorium' },
+  { from: '2025', to: null, role: 'Chief Operating Officer', org: 'Sarovi, Warsaw', tag: 'Business' },
+  { from: '2025', to: '2026', role: 'Medical Writer', org: 'Clinical Research Support Centre, Medical University of Gdańsk', tag: 'Research' },
+  { from: '2025', role: 'Physician assistant', org: 'Paediatric Cardiac Surgery Ward, St. Adalbert Hospital, Gdańsk', tag: 'Clinical' },
+  { from: '2024', to: null, role: 'Pharmacist', org: 'Gemini Pharmacy, Gdańsk', tag: 'Pharmacy' },
+  { from: '2024', to: '2026', role: 'Supervising pharmacist', org: 'Apteka pod Wagą, Zwoleń', tag: 'Pharmacy' },
+  { from: '2021', to: '2022', role: 'Project Coordinator', org: 'LabCorp (Covance), Warsaw', tag: 'CRO' },
+  { from: '2016', to: '2021', role: 'Biologist', org: 'Medical University of Gdańsk', tag: 'Laboratory' },
 ]
 
 export const education = [
-  { from: '2022', to: null, role: 'Kierunek lekarski', org: 'Gdański Uniwersytet Medyczny', tag: 'V rok' },
-  { from: '2015', to: '2021', role: 'Farmacja, magister', org: 'Gdański Uniwersytet Medyczny', tag: 'mgr farm.' },
-  { from: '2011', to: '2016', role: 'Biologia, magister', org: 'Uniwersytet Gdański', tag: 'mgr' },
+  { from: '2022', to: null, role: 'Medicine (MD programme)', org: 'Medical University of Gdańsk', tag: '5th year' },
+  { from: '2015', to: '2021', role: 'Pharmacy, MPharm', org: 'Medical University of Gdańsk', tag: 'MPharm' },
+  { from: '2011', to: '2016', role: 'Biology, MSc', org: 'University of Gdańsk', tag: 'MSc' },
 ]
 
 export const skills = [
-  { title: 'Badania kliniczne', items: ['ICH-GCP E6 (R2) i (R3)', 'TMF, CTMS', 'Koordynacja badań', 'Dokumentacja dla komisji bioetycznych'] },
-  { title: 'Medycyna i farmacja', items: ['Farmakoterapia i doradztwo', 'Lek recepturowy', 'Szczepienia (kurs kwalifikacyjny)', 'Dobra Praktyka Dystrybucyjna'] },
-  { title: 'Nauka i laboratorium', items: ['Medical writing', 'Real-time PCR', 'Testy MIC / MBC / MBEC', 'Synteza peptydów'] },
-  { title: 'Zarządzanie', items: ['Budżety i cele sprzedażowe', 'Relacje z klientami', 'Mentoring zespołów', 'MS Project, Visio, Excel'] },
+  { title: 'Clinical trials', items: ['ICH-GCP E6 (R2) and (R3)', 'TMF, CTMS', 'Trial coordination', 'Ethics committee documentation'] },
+  { title: 'Medicine and pharmacy', items: ['Pharmacotherapy and counselling', 'Compounded medicines', 'Vaccination (qualifying course)', 'Good Distribution Practice'] },
+  { title: 'Science and laboratory', items: ['Medical writing', 'Real-time PCR', 'MIC / MBC / MBEC tests', 'Peptide synthesis'] },
+  { title: 'Management', items: ['Budgets and sales targets', 'Client relations', 'Team mentoring', 'MS Project, Visio, Excel'] },
 ]
 
 export const contact = {
-  title: 'Porozmawiajmy',
-  accent: 'o współpracy.', // konturem
-  text: 'Prowadzisz oddział, zespół kliniczny albo badanie i chcesz porozmawiać o współpracy? Napisz kilka zdań o zespole i o tym, czego potrzebujesz. Odpowiadam zwykle w ciągu jednego dnia.',
+  title: 'Let’s talk',
+  accent: 'about working together.', // outlined
+  text: 'Do you run a ward, a clinical team or a study and want to talk about working together? Write a few sentences about the team and what you need. I usually reply within a day.',
 }
 
-// Dowody: publikacje i certyfikaty (z CV)
+// Evidence: publications and certificates (from the CV)
 export const publications = [
   {
     year: '2026',
     title: 'Hybrid mitral-Melody valve implantation as a long-term bridge in a child with critical endocarditis: 8-years survival to definitive procedure',
-    venue: 'Autor',
-    url: TODO, // link DOI po publikacji
+    venue: 'Author',
+    url: TODO, // DOI link once published
   },
   {
     year: '2020',
     title: 'Ultrashort Cationic Lipopeptides: Effect of N-Terminal Amino Acid and Fatty Acid Type on Antimicrobial Activity and Hemolysis',
-    venue: 'Molecules, współautor',
+    venue: 'Molecules, co-author',
     url: TODO,
   },
   {
     year: '2019',
     title: 'Influence of Short Cationic Lipopeptides with Fatty Acids of Different Chain Lengths on Bacterial Biofilms Formed on Polystyrene and Hydrogel Surfaces',
-    venue: 'Pharmaceutics, współautor',
+    venue: 'Pharmaceutics, co-author',
     url: TODO,
   },
 ]
 
-// Wystąpienia (z CV)
+// Talks (from the CV)
 export const talks = [
-  { year: '2026', title: 'Prezentacja przypadku klinicznego', venue: 'Kardioneptunalia, Jastarnia' },
-  { year: '2026', title: 'Wystąpienie', venue: 'Gdańskie Spotkania Kardiochirurgiczne, Gdańsk' },
+  { year: '2026', title: 'Clinical case presentation', venue: 'Kardioneptunalia, Jastarnia' },
+  { year: '2026', title: 'Talk', venue: 'Gdańsk Cardiac Surgery Meeting (Gdańskie Spotkania Kardiochirurgiczne), Gdańsk' },
 ]
 
 export const certificates = [
   { year: '2026', name: 'ICH E6 (R3) Good Clinical Practice' },
   { year: '2025', name: 'ICH E6 (R2) Good Clinical Practice' },
-  { year: '2025', name: 'Kurs kwalifikacyjny do szczepień' },
+  { year: '2025', name: 'Vaccination qualifying course' },
   { year: '2021', name: 'Clinical Trials Assistant' },
 ]
 
-// FAQ: krótkie, konkretne odpowiedzi (trafiają też do JSON-LD FAQPage i llms.txt)
+// FAQ: short, specific answers (also used for JSON-LD FAQPage and llms.txt)
 export const faq = [
   {
-    q: 'Kim jest Krzysztof Gołacki?',
-    a: 'Student V roku kierunku lekarskiego na Gdańskim Uniwersytecie Medycznym, magister farmacji (GUMed) i magister biologii (Uniwersytet Gdański). Jego cel to kardiochirurgia dziecięca. Pracuje jako farmaceuta, był koordynatorem badań klinicznych w LabCorp i medical writerem w Centrum Wsparcia Badań Klinicznych GUMed. Tworzy też własne aplikacje dla medycyny.',
+    q: 'Who is Krzysztof Gołacki?',
+    a: 'A fifth-year medical student at the Medical University of Gdańsk, with a master’s in pharmacy (Medical University of Gdańsk) and a master’s in biology (University of Gdańsk). His goal is paediatric cardiac surgery. He works as a pharmacist, was a clinical trial coordinator at LabCorp and a medical writer at the Clinical Research Support Centre of the Medical University of Gdańsk. He also builds his own apps for medicine.',
   },
   {
-    q: 'Dokąd zmierzam i co mogę wnieść do współpracy?',
-    a: 'Chcę zostać kardiochirurgiem dziecięcym. Wnoszę doświadczenie z oddziału kardiochirurgii dziecięcej, dokumentację badań klinicznych (protokoły, streszczenia, materiały dla komisji bioetycznych), medical writing oraz narzędzia cyfrowe, które zdejmują z zespołu ręczną pracę.',
+    q: 'Where am I heading and what can I bring to a team?',
+    a: 'I want to become a paediatric cardiac surgeon. I bring experience from a paediatric cardiac surgery ward, clinical trial documentation (protocols, abstracts, ethics committee submissions), medical writing and digital tools that take manual work off the team.',
   },
   {
-    q: 'Jakie mam doświadczenie w badaniach klinicznych?',
-    a: 'W LabCorp (Covance) współprowadziłem 3 badania kliniczne z onkologii i pulmonologii jako Project Coordinator. Mam certyfikaty ICH E6 (R2) i (R3) GCP, pracuję z systemami TMF i CTMS, a jako medical writer przygotowywałem dokumentację badań w GUMed.',
+    q: 'What is my clinical trial experience?',
+    a: 'At LabCorp (Covance) I co-ran 3 clinical trials in oncology and pulmonology as a Project Coordinator. I hold ICH E6 (R2) and (R3) GCP certificates, work with TMF and CTMS systems, and prepared trial documentation as a medical writer at the Medical University of Gdańsk.',
   },
   {
-    q: 'Czym jest GenCode?',
-    a: 'GenCode to moja aplikacja, która analizuje raporty z badań genetycznych i tworzy czytelne opisy chorób genetycznych dla badaczy oraz klinicystów.',
+    q: 'What is GenCode?',
+    a: 'GenCode is my web app that turns a genetic test result into a clinical report: ACMG classification with a source for every criterion, a family pedigree and testing plan, PubMed literature, and a plain-language report for the patient. It is a test version, built to support clinicians, not to replace a clinical geneticist.',
   },
   {
-    q: 'Jak się ze mną skontaktować?',
-    a: 'Napisz na ja@golacki.pl. Odpowiadam zwykle w ciągu jednego dnia. Pracuję z Gdańska, zdalnie w całej Polsce, po polsku i angielsku (C1).',
+    q: 'How can you contact me?',
+    a: 'Write to ja@golacki.pl. I usually reply within a day. I am based in Gdańsk, work remotely across Poland, and speak Polish and English (C1).',
   },
 ]
 
 // SEO
 export const seo = {
-  title: 'Krzysztof Gołacki | Student medycyny, przyszły kardiochirurg',
+  title: 'Krzysztof Gołacki | Medical student, future cardiac surgeon',
   description:
-    'Student V roku medycyny z Gdańska, przyszły kardiochirurg, magister farmacji i biologii. Piszę dokumentację badań (GCP) i buduję narzędzia dla lekarzy.',
-  sameAs: [], // np. LinkedIn, ORCID, GitHub — pełne adresy URL
+    'Fifth-year medical student from Gdańsk, future cardiac surgeon, with master’s degrees in pharmacy and biology. I write clinical trial documentation (GCP) and build tools for doctors.',
+  sameAs: [], // e.g. LinkedIn, ORCID, GitHub — full URLs
 }

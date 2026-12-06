@@ -27,7 +27,7 @@ export default function Hero() {
   useScrollProgress(section, apply, 'pass')
 
   return (
-    <section ref={section} className="navy relative isolate flex min-h-[100svh] flex-col overflow-hidden" aria-label="Wprowadzenie">
+    <section ref={section} className="navy relative isolate flex min-h-[100svh] flex-col overflow-hidden" aria-label="Introduction">
       <div className="hero-glow" aria-hidden="true" />
 
       <div className="wrap flex w-full flex-1 flex-col pt-[calc(96px+env(safe-area-inset-top,0px))]">
@@ -53,12 +53,12 @@ export default function Hero() {
             </h1>
             <p className="fade mb-0 mt-7 max-w-[48ch] text-[17px] leading-[1.6] text-muted md:text-[18px]">{hero.lead}</p>
             <div className="fade mt-8 flex flex-wrap gap-3">
-              <a ref={cta} className="btn btn-fill" href="#kontakt" onClick={anchorClick}>
-                <Roll>Napisz do mnie</Roll>
+              <a ref={cta} className="btn btn-fill" href="#contact" onClick={anchorClick}>
+                <Roll>Get in touch</Roll>
                 <ArrowUpRight />
               </a>
-              <a className="btn" href="#projekty" onClick={anchorClick}>
-                <Roll>Zobacz projekty</Roll>
+              <a className="btn" href="#projects" onClick={anchorClick}>
+                <Roll>See projects</Roll>
               </a>
             </div>
           </div>

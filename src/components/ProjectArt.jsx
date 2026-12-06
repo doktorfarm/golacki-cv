@@ -18,8 +18,8 @@ function GenArt() {
           <div key={r}>{row.map((x, i) => (x.hit ? <mark key={i}>{x.c}</mark> : x.c))}</div>
         ))}
       </div>
-      <span className="relative">GenCode, raport</span>
-      <span className="relative">Wariant c.1521_1523del</span>
+      <span className="relative">GenCode, report</span>
+      <span className="relative">Variant c.1521_1523del</span>
     </div>
   )
 }
@@ -28,13 +28,13 @@ function CalArt() {
   const events = [3, 9, 10, 16, 24, 30]
   return (
     <div className="art art-cal">
-      <span>Listopad</span>
+      <span>November</span>
       <div className="grid7">
         {Array.from({ length: 35 }, (_, i) => (
           <i key={i} className={i === 17 ? 'a' : events.includes(i) ? 'e' : ''} />
         ))}
       </div>
-      <span>6 zajęć, 1 kolokwium</span>
+      <span>6 classes, 1 test</span>
     </div>
   )
 }

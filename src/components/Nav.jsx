@@ -4,9 +4,9 @@ import { anchorClick, onFrame } from '../lib/motion'
 import { Roll } from './motion'
 
 const links = [
-  ['#projekty', 'Projekty'],
-  ['#o-mnie', 'O mnie'],
-  ['#kontakt', 'Kontakt'],
+  ['#projects', 'Projects'],
+  ['#about', 'About'],
+  ['#contact', 'Contact'],
 ]
 
 export default function Nav() {
@@ -40,10 +40,10 @@ export default function Nav() {
       style={{ paddingTop: `calc(env(safe-area-inset-top, 0px) + ${solid ? 12 : 22}px)` }}
     >
       <div className="wrap flex items-center justify-between gap-4">
-        <a href="#top" onClick={anchorClick} className="nav-logo text-[22px] leading-none tracking-[-.03em]" aria-label={`${person.name}, początek strony`}>
+        <a href="#top" onClick={anchorClick} className="nav-logo text-[22px] leading-none tracking-[-.03em]" aria-label={`${person.name}, top of page`}>
           <b>Krzysztof</b> <span className="hollow font-semibold">Gołacki</span>
         </a>
-        <nav aria-label="Główna" className="hidden md:block">
+        <nav aria-label="Main" className="hidden md:block">
           <ul className="m-0 flex list-none gap-9 p-0">
             {links.map(([href, label], i) => (
               <li key={href}>
@@ -55,8 +55,8 @@ export default function Nav() {
             ))}
           </ul>
         </nav>
-        <a className="btn btn-fill btn-sm" href="#kontakt" onClick={anchorClick}>
-          Napisz do mnie
+        <a className="btn btn-fill btn-sm" href="#contact" onClick={anchorClick}>
+          Get in touch
         </a>
       </div>
     </header>

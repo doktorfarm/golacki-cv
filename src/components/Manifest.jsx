@@ -22,7 +22,7 @@ export default function Manifest() {
 
   let i = 0
   return (
-    <section ref={section} className="manifest relative h-[200svh] pt-[14svh]" aria-label="Współpraca">
+    <section ref={section} className="manifest relative h-[200svh] pt-[14svh]" aria-label="Where I am heading">
       <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
         <Orbits className="right-[-38%] top-1/2 hidden h-[120svh] w-[120svh] -translate-y-1/2 md:block" />
         <div className="wrap w-full">

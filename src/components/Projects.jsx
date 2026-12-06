@@ -79,7 +79,7 @@ function Project({ p, i, last }) {
   )
   useScrollProgress(slot, apply, 'pass')
   return (
-    <div ref={slot} id={`projekt-${p.key}`} className="stack-slot" style={{ '--i': i }}>
+    <div ref={slot} id={`project-${p.key}`} className="stack-slot" style={{ '--i': i }}>
     <article ref={card} className="card proj-card stack-card grid items-center gap-8 p-5 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:p-10">
       <div className="min-w-0">
         <div className="flex items-end justify-between gap-4">
@@ -91,10 +91,10 @@ function Project({ p, i, last }) {
           <p className="mb-0 mt-4 max-w-[54ch] text-[17.5px] leading-[1.6] text-muted">{p.description}</p>
         ) : dev ? (
           <p className="mb-0 mt-4 max-w-[54ch] rounded-md border border-dashed border-line px-3.5 py-2.5 text-[14px] text-muted">
-            Opis do uzupełnienia w src/data.js: jaki problem rozwiązuje, dla kogo i z jakim efektem.
+            Description to fill in, in src/data.js: what problem it solves, for whom and with what effect.
           </p>
         ) : (
-          <p className="mb-0 mt-4 max-w-[54ch] text-[17.5px] leading-[1.6] text-muted">Opis w przygotowaniu.</p>
+          <p className="mb-0 mt-4 max-w-[54ch] text-[17.5px] leading-[1.6] text-muted">Description coming soon.</p>
         )}
         {p.points && (
           <ul className="points mb-0 mt-5 flex list-none flex-col gap-2 p-0 text-[16px] leading-snug">
@@ -107,11 +107,11 @@ function Project({ p, i, last }) {
           {p.tags.map((t) => (
             <span key={t} className="chip">{t}</span>
           ))}
-          {p.tech.map((t, i) => (t ? <span key={i} className="chip">{t}</span> : dev ? <Todo key={i}>technologia</Todo> : null))}
+          {p.tech.map((t, i) => (t ? <span key={i} className="chip">{t}</span> : dev ? <Todo key={i}>technology</Todo> : null))}
         </div>
         {p.url && (
           <a className="btn btn-sm mt-7" href={p.url} target="_blank" rel="noopener noreferrer">
-            Otwórz {p.name.join('')}
+            Open {p.name.join('')}
             <ArrowUpRight />
           </a>
         )}
@@ -131,7 +131,7 @@ function Index() {
       onFrame(() => {
         let cur = 0
         projects.forEach((p, i) => {
-          const el = document.getElementById(`projekt-${p.key}`)
+          const el = document.getElementById(`project-${p.key}`)
           const b = btns.current[i]
           if (!el || !b) return
           const r = el.getBoundingClientRect()
@@ -146,7 +146,7 @@ function Index() {
   return (
     <div className="proj-index">
       {projects.map((p, i) => (
-        <button key={p.key} ref={(el) => (btns.current[i] = el)} type="button" className={i === active ? 'on' : ''} onClick={() => scrollToId(`#projekt-${p.key}`)}>
+        <button key={p.key} ref={(el) => (btns.current[i] = el)} type="button" className={i === active ? 'on' : ''} onClick={() => scrollToId(`#project-${p.key}`)}>
           <b>0{i + 1}</b>
           {p.name.join('')}
         </button>
@@ -157,10 +157,10 @@ function Index() {
 
 export default function Projects() {
   return (
-    <section id="projekty" className="pt-24 md:pt-36">
+    <section id="projects" className="pt-24 md:pt-36">
       <div className="wrap">
-        <SectionHead ghost="Projekty" title="Narzędzia, które" hollow="sam zbudowałem">
-          Każde zaczęło się od problemu, który widziałem z bliska: na oddziale, w laboratorium albo na uczelni.
+        <SectionHead ghost="Projects" title="Tools I built" hollow="myself">
+          Each one started with a problem I saw up close: on the ward, in the lab or at university.
         </SectionHead>
         <div>
           <Index />

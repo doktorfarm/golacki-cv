@@ -15,7 +15,7 @@ export default function Contact() {
     if (giant.current) giant.current.style.transform = `translate3d(0, ${(1 - Math.min(1, p * 2)) * 45}%, 0)`
   }, [])
   useScrollProgress(foot, rise, 'pass')
-  const [label, setLabel] = useState('Kopiuj')
+  const [label, setLabel] = useState('Copy')
 
   const copy = () => {
     const select = () => {
@@ -24,12 +24,12 @@ export default function Contact() {
       const s = window.getSelection()
       s.removeAllRanges()
       s.addRange(r)
-      setLabel('Zaznaczono')
+      setLabel('Selected')
     }
     try {
       navigator.clipboard.writeText(person.email).then(() => {
-        setLabel('Skopiowano')
-        setTimeout(() => setLabel('Kopiuj'), 1800)
+        setLabel('Copied')
+        setTimeout(() => setLabel('Copy'), 1800)
       }, select)
     } catch {
       select()
@@ -37,7 +37,7 @@ export default function Contact() {
   }
 
   return (
-    <section id="kontakt" className="navy navy-bottom relative isolate mt-24 overflow-hidden pt-24 md:mt-36 md:pt-32">
+    <section id="contact" className="navy navy-bottom relative isolate mt-24 overflow-hidden pt-24 md:mt-36 md:pt-32">
       <div className="wrap">
         <SplitText className="m-0 text-[clamp(32px,10vw,152px)] leading-[.95]">
           {contact.title} <span className="hollow">{contact.accent}</span>
@@ -61,7 +61,7 @@ export default function Contact() {
           <span>© 2026 {person.name}</span>
           <span>Gdańsk</span>
           <a href="#top" onClick={anchorClick} className="underline-sweep inline-block py-3">
-            Wróć na górę
+            Back to top
           </a>
         </footer>
       </div>

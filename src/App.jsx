@@ -23,7 +23,7 @@ export default function App() {
 
   return (
     <>
-      <a href="#projekty" className="skip">Przejdź do treści</a>
+      <a href="#projects" className="skip">Skip to content</a>
       <Backdrop />
       <Intro onDone={release} />
       <Chrome />

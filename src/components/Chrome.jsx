@@ -66,7 +66,7 @@ export default function Chrome() {
   return (
     <div aria-hidden="true">
       <div className="progress"><i ref={bar} /></div>
-      <div ref={ring} className="cur-ring"><span>Zobacz</span></div>
+      <div ref={ring} className="cur-ring"><span>View</span></div>
       <div ref={dot} className="cur-dot" />
     </div>
   )

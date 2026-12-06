@@ -24,7 +24,7 @@ function Timeline({ items }) {
             {it.to !== undefined && (
               <>
                 {'–'}
-                {it.to === null ? <span className="font-semibold text-accent-text">dziś</span> : it.to}
+                {it.to === null ? <span className="font-semibold text-accent-text">now</span> : it.to}
               </>
             )}
           </span>
@@ -50,10 +50,10 @@ export default function About() {
   }, [])
   useScrollProgress(col, draw, 'pass')
   return (
-    <section id="o-mnie" className="relative isolate pt-24 md:pt-36">
+    <section id="about" className="relative isolate pt-24 md:pt-36">
       <Orbits className="left-[-22%] top-[38%] hidden h-[760px] w-[760px] lg:block" />
       <div className="wrap">
-        <SectionHead ghost="Ścieżka" dir={-1} title="Klinika, laboratorium," hollow="apteka, biznes" />
+        <SectionHead ghost="Path" dir={-1} title="Clinic, laboratory," hollow="pharmacy, business" />
 
         <dl className="m-0 mb-12 grid grid-cols-2 gap-3 md:mb-16 md:grid-cols-4 md:gap-4">
           {hero.facts.map(([big, small], i) => (
@@ -71,7 +71,7 @@ export default function About() {
             {SHOW_CV && (
               <>
                 <a className="btn btn-fill mt-7" href={person.cvUrl} target="_blank" rel="noopener noreferrer">
-                  <Roll>Pobierz CV (PDF)</Roll>
+                  <Roll>Download CV (PDF)</Roll>
                   <ArrowUpRight style={{ transform: 'rotate(135deg)' }} />
                 </a>
                 <p className="mono mb-0 mt-3">{person.cvNote}</p>
@@ -79,12 +79,12 @@ export default function About() {
             )}
           </Reveal>
           <Reveal delay={0.1} className="navy rounded-[24px] p-6 md:p-8">
-            <h3 className="m-0 text-[22px] leading-tight">Chcesz porozmawiać?</h3>
+            <h3 className="m-0 text-[22px] leading-tight">Want to talk?</h3>
             <p className="mb-0 mt-3 max-w-[40ch] text-[16px] leading-[1.6] text-muted">
-              Napisz, czym zajmuje się Twój zespół i jak możemy współpracować.
+              Tell me what your team does and how we could work together.
             </p>
             <a className="btn btn-fill mt-6" href={`mailto:${person.email}`}>
-              <Roll>Napisz do mnie</Roll>
+              <Roll>Get in touch</Roll>
               <ArrowUpRight />
             </a>
           </Reveal>
@@ -92,13 +92,13 @@ export default function About() {
 
           <div ref={col} className="relative min-w-0 lg:pl-10">
             <div className="rail" aria-hidden="true"><i ref={line} /></div>
-            <BlockTitle title="Doświadczenie" note="wybrane" />
+            <BlockTitle title="Experience" note="selected" />
             <Timeline items={experience} />
 
-            <BlockTitle title="Wykształcenie" note="GUMed, UG" />
+            <BlockTitle title="Education" note="MUG, UG" />
             <Timeline items={education} />
 
-            <BlockTitle title="Kluczowe umiejętności" note={`${skills.length} obszary`} />
+            <BlockTitle title="Key skills" note={`${skills.length} areas`} />
             <div className="mb-16 mt-7 grid gap-x-10 gap-y-9 md:grid-cols-2">
               {skills.map((s, i) => (
                 <Reveal key={s.title} delay={(i % 2) * 0.1}>
@@ -112,7 +112,7 @@ export default function About() {
               ))}
             </div>
 
-            <BlockTitle title="Publikacje, wystąpienia i certyfikaty" note={`${publications.length} + ${talks.length} + ${certificates.length}`} />
+            <BlockTitle title="Publications, talks and certificates" note={`${publications.length} + ${talks.length} + ${certificates.length}`} />
             <ul className="m-0 list-none p-0">
               {publications.map((p) => (
                 <li key={p.title} className="grid items-baseline gap-1 border-b border-line py-[18px] md:grid-cols-[120px_minmax(0,1fr)] md:gap-5">
@@ -134,14 +134,14 @@ export default function About() {
                     {t.title}
                     <span className="mt-1 block text-[15px] text-muted">{t.venue}</span>
                   </span>
-                  <span className="mono">Wystąpienie</span>
+                  <span className="mono">Talk</span>
                 </li>
               ))}
               {certificates.map((c) => (
                 <li key={c.name} className="grid items-baseline gap-1 border-b border-line py-[14px] md:grid-cols-[120px_minmax(0,1fr)_auto] md:gap-5">
                   <span className="mono">{c.year}</span>
                   <span className="text-[16px]">{c.name}</span>
-                  <span className="mono">Certyfikat</span>
+                  <span className="mono">Certificate</span>
                 </li>
               ))}
             </ul>

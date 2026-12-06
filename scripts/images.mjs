@@ -42,10 +42,10 @@ const text = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" h
   <circle cx="84" cy="92" r="9" fill="#1F47D6"/>
   <text x="106" y="101" font-family="Helvetica Neue, Arial, sans-serif" font-size="26" font-weight="600" fill="#0A1A4A">Krzysztof Gołacki</text>
   <text font-family="Helvetica Neue, Arial, sans-serif" font-size="60" font-weight="700" fill="#0A1A4A" letter-spacing="-2">
-    <tspan x="72" y="290">Idę w stronę</tspan><tspan x="72" y="362">kardiochirurgii. Po drodze</tspan>
-    <tspan x="72" y="434">buduję narzędzia.</tspan>
+    <tspan x="72" y="290">Heading for cardiac</tspan><tspan x="72" y="362">surgery. Building tools</tspan>
+    <tspan x="72" y="434">along the way.</tspan>
   </text>
-  <text x="72" y="548" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" fill="#4A5A85">Kardiochirurgia, medycyna, badania kliniczne, health-tech</text>
+  <text x="72" y="548" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" fill="#4A5A85">Cardiac surgery, medicine, clinical trials, health tech</text>
 </svg>`)
 await sharp(text).jpeg({ quality: 84 }).toFile('public/og.jpg')
 console.log('images ok', Object.keys(manifest))

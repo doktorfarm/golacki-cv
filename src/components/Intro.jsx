@@ -37,7 +37,7 @@ export default function Intro({ onDone }) {
     <div className={`intro ${out ? 'out' : ''}`} aria-hidden="true">
       <span className="text-[15px] text-muted">{person.name}</span>
       <span ref={num} className="intro-num">000</span>
-      <span className="text-[15px] text-muted">Medycyna, farmacja, kod</span>
+      <span className="text-[15px] text-muted">Medicine, pharmacy, code</span>
     </div>
   )
 }
