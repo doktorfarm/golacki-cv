@@ -11,7 +11,7 @@ export const person = {
   short: 'K. Gołacki',
   roles: 'Medical student, future cardiac surgeon, tool builder',
   city: 'Gdańsk, Poland',
-  email: 'ja@golacki.pl',
+  email: 'krzysztofgolacki@gmail.com',
   cvUrl: 'assets/Krzysztof-Golacki-CV.pdf',
   cvNote: 'Publications, internships, certificates. PDF in Polish, 4 pages',
 }
@@ -211,7 +211,7 @@ export const faq = [
   },
   {
     q: 'How can you contact me?',
-    a: 'Write to ja@golacki.pl. I usually reply within a day. I am based in Gdańsk, work remotely across Poland, and speak Polish and English (C1).',
+    a: 'Write to krzysztofgolacki@gmail.com. I usually reply within a day. I am based in Gdańsk, work remotely across Poland, and speak Polish and English (C1).',
   },
 ]
 
