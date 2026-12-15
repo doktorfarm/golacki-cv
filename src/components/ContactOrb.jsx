@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { person } from '../data'
 import { reducedMotion } from '../lib/motion'
 
@@ -174,7 +175,7 @@ export default function ContactOrb({ onPulse }) {
         </span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div className="orb-modal" role="presentation" onClick={(e) => e.target === e.currentTarget && close()}>
           <div ref={dialog} className="orb-panel" role="dialog" aria-modal="true" aria-labelledby="orb-title">
             <button type="button" className="orb-x" onClick={close} aria-label="Close">×</button>
@@ -225,7 +226,8 @@ export default function ContactOrb({ onPulse }) {
               {note || 'Nothing is stored or sent until your mail app opens. Dictation uses your browser’s speech service.'}
             </p>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
