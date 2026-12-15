@@ -84,7 +84,10 @@ function Project({ p, i, last }) {
       <div className="min-w-0">
         <div className="flex items-end justify-between gap-4">
           <span className="proj-num hollow" aria-hidden="true">0{i + 1}</span>
-          <p className="m-0 text-right text-[14.5px] text-accent-text">{p.meta.join(', ')}</p>
+          <p className="m-0 text-right text-[14.5px] text-accent-text">
+            {p.wip && <span className="wip-badge"><i className="wip-dot" />In development</span>}
+            {p.meta.join(', ')}
+          </p>
         </div>
         <h3 className="mb-0 mt-6 text-[clamp(34px,4vw,54px)] leading-[1.05]">{p.name.join('')}</h3>
         {p.description ? (

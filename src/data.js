@@ -65,6 +65,28 @@ export const projects = [
     },
   },
   {
+    key: 'glu',
+    name: ['Gluko', 'Care'],
+    meta: ['Type 1 diabetes, CGM', 'Web app, PWA, demo'],
+    url: 'https://github.com/doktorfarm/GlukoCare',
+    description:
+      'A working prototype of CGM alerts and care coordination for children with type 1 diabetes. A simulated sensor feeds the diabetes clinic, an alert escalates from caregiver A to B and then to an on-call desk, and a clinic and an emergency department work one case together, each in its own system. All data are fictional.',
+    tags: ['CGM alerts', 'Clinic ⇄ ED handover', 'ISPAD 2022', 'Fictional data'],
+    tech: [],
+    points: [
+      'Sent, delivered, read and taken over are separate steps, and no contact leaves the case open',
+      'Handover card, triage, discharge and a recalculated care plan between the clinic and the emergency department',
+      'Recommendations checked against ISPAD 2022 targets, each with its source. No doses, no orders',
+      'Installs as an app and works offline, but readings and alerts never come from cache',
+    ],
+    shots: {
+      desktop: [
+        ['glukocare-case', 'GlukoCare clinic and emergency department view: one fictional case from admission to a closed loop, with the care plan and DKA criteria'],
+        ['glukocare-network', 'GlukoCare care network: the clinic at the centre, with on-call, school team and volunteer tasks and their states'],
+      ],
+    },
+  },
+  {
     key: 'start',
     name: ['Start', 'ownia'],
     meta: ['For first-year students', 'Web app, PWA'],
@@ -92,23 +114,15 @@ export const projects = [
     },
   },
   {
-    key: 'inf',
-    name: ['Infect', 'io'],
-    meta: ['For medical students', 'Web app, spaced repetition'],
-    url: 'https://doktorfarm.github.io/infectio/app/',
+    key: 'gantt',
+    wip: true, // shows an "under construction" badge and an animated stand-in
+    name: ['Multimodal ', 'Student Gantt'],
+    meta: ['For students', 'Under construction'],
+    url: TODO,
     description:
-      'An app for learning infectious diseases through A–E quizzes, built on 406 questions with a marked source. You see the result at once; missed questions come back after 10 minutes and correct ones after 3 days. Questions and answers are shuffled, and progress stays in the browser or moves to another device with a QR code.',
-    tags: ['A–E quiz', 'Spaced repetition', 'Shuffled questions', 'Infectious diseases'],
+      'Under construction. A study planner for students built around one Gantt timeline. Details and screenshots soon.',
+    tags: ['In development'],
     tech: [],
-    points: [
-      'Five answers A–E, random order of questions and answers, and a “Mixed set” mode',
-      'Review schedule: a correct answer returns after 3 days, a wrong one after 10 minutes',
-      'Sync by code or QR, with no account and no e-mail address',
-      'Answer keys were checked by an AI assistant. This is study material, not a clinical review',
-    ],
-    shots: {
-      desktop: [['infectio-screens', 'Infectio on a phone: dashboard with quiz and mixed-set tiles, a quiz question with a selected answer, and the sync card with a QR code']],
-    },
   },
   {
     key: 'cal',

@@ -39,7 +39,34 @@ function CalArt() {
   )
 }
 
-const arts = { gen: GenArt, cal: CalArt }
+/** Under construction: a Gantt timeline that keeps drawing itself. */
+function GanttArt() {
+  const rows = [
+    ['Lectures', 0, 46],
+    ['Lab reports', 18, 34],
+    ['Clinical rotation', 30, 52],
+    ['Exam prep', 58, 30],
+    ['Thesis', 12, 74],
+  ]
+  return (
+    <div className="art art-gantt">
+      <span className="relative flex items-center gap-2"><i className="wip-dot" />Multimodal Student Gantt</span>
+      <div className="gantt" aria-hidden="true">
+        <div className="weeks">{Array.from({ length: 12 }, (_, i) => <i key={i}>W{i + 1}</i>)}</div>
+        {rows.map(([label, start, len], i) => (
+          <div className="row" key={label}>
+            <b>{label}</b>
+            <span><em style={{ left: `${start}%`, width: `${len}%`, animationDelay: `${i * 0.35}s` }} /></span>
+          </div>
+        ))}
+        <div className="now" />
+      </div>
+      <span className="relative tape">Under construction // building</span>
+    </div>
+  )
+}
+
+const arts = { gen: GenArt, cal: CalArt, gantt: GanttArt }
 
 export default function ProjectArt({ id }) {
   const Art = arts[id]

@@ -26,9 +26,18 @@
     ],
     "fallback": "jpg"
   },
-  "infectio-screens": {
-    "width": 2880,
-    "height": 1800,
+  "glukocare-case": {
+    "width": 1440,
+    "height": 960,
+    "widths": [
+      700,
+      1400
+    ],
+    "fallback": "jpg"
+  },
+  "glukocare-network": {
+    "width": 2512,
+    "height": 1902,
     "widths": [
       700,
       1400
