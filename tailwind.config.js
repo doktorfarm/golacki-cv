@@ -17,11 +17,11 @@ export default {
         'on-accent': 'var(--on-accent)',
       },
       fontFamily: {
-        display: ['"Geist Variable"', 'Geist', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        serif: ['"Geist Variable"', 'Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"Geist Variable"', 'Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        serif: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
-      maxWidth: { site: '1180px' },
+      maxWidth: { site: '1240px' },
       transitionTimingFunction: {
         out: 'cubic-bezier(.16,1,.3,1)',
         'in-out-expo': 'cubic-bezier(.76,0,.24,1)',

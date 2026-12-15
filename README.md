@@ -15,7 +15,7 @@ npm run build     # produkcyjna wersja w dist/
 ## Gdzie co jest
 
 - `src/data.js`: wszystkie teksty, projekty, doświadczenie, FAQ
-- `src/components/`: sekcje strony; `Network.jsx` to kula z sercem 3D
-- `scripts/images.mjs`: zrzuty z `media/` do AVIF/WebP; `scripts/heart.mjs`: przygotowanie modelu serca (CC0, grab3d.com)
+- `src/components/`: sekcje strony; `Hero.jsx` to neonowa fala WebGL (styl SYNTH, `src/lib/synthScene.js`)
+- `scripts/images.mjs`: zrzuty z `media/` do AVIF/WebP
 
 Wersja publikowana tutaj jest ukryta przed wyszukiwarkami. Zawiera aktualne CV do pobrania (`public/assets/Krzysztof-Golacki-CV.pdf`, z numerem telefonu i adresem e-mail).
