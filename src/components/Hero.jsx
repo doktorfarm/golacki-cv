@@ -47,12 +47,6 @@ export default function Hero() {
           palette: PALETTES[0],
           heartUrl,
           reducedMotion,
-          onBeat: () => {
-            const el = frame.current
-            if (!el) return
-            el.classList.add('beat')
-            setTimeout(() => el.classList.remove('beat'), 160)
-          },
           onFirstFrame: () => alive && setState('webgl-ready drawn'),
           onLayout: (l) => alive && setLay(l),
           onTick: ({ bpm }) => {

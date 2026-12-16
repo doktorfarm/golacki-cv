@@ -26,7 +26,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { FilmPass } from 'three/addons/postprocessing/FilmPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RGBShiftShader } from 'three/addons/shaders/RGBShiftShader.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
@@ -96,7 +95,7 @@ const waveVert = /* glsl */ `
     float u = (p.x + 16.0) / 32.0;
     float crest = smoothstep(-0.3, 0.8, h);
     float depth = smoothstep(-12.0, 2.0, p.z);
-    vColor = mix(vec3(0.45, 0.46, 0.58), grad(u), 0.25 + 0.45 * crest + ring) * (0.16 + 0.32 * crest + 1.5 * ring + 0.5 * bump) * (0.5 + 0.6 * depth);
+    vColor = mix(vec3(0.45, 0.46, 0.58), grad(u), 0.25 + 0.45 * crest + ring) * (0.16 + 0.32 * crest + 0.6 * ring + 0.5 * bump) * (0.5 + 0.6 * depth);
     float edge = smoothstep(16.0, 11.0, abs(p.x)) * smoothstep(-12.0, -6.0, p.z) * smoothstep(6.0, 2.5, p.z);
     float size = uSize * uPixelRatio * (1.0 + ring * 0.8) / -mv.z;
     float minSize = 2.0 * uPixelRatio;
@@ -129,15 +128,15 @@ const gridVert = /* glsl */ `
   varying float vAlpha;
   void main() {
     vec3 p = position;
-    if (aScroll > 0.5) p.z = -12.0 + mod(p.z + 12.0 + uTime * 0.55, 18.0);
+    if (aScroll > 0.5) p.z = -12.0 + mod(p.z + 12.0 + uTime * 0.3, 18.0);
     float h = waveH(p.xz, uTime);
     float ring = beatRing(p.xz) * 0.5 + pulseRing(p.xz);
     p.y = h + mouseBump(p.xz) * 0.9 + ring * 1.3 - 0.02;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     float u = (p.x + 16.0) / 32.0;
     float depth = smoothstep(-12.0, 3.0, p.z);
-    vColor = grad(u) * (0.1 + 0.16 * depth + 0.9 * ring);
-    vAlpha = smoothstep(16.0, 10.0, abs(p.x)) * smoothstep(-12.0, -7.0, p.z) * smoothstep(6.0, 2.0, p.z);
+    vColor = grad(u) * (0.07 + 0.12 * depth + 0.5 * ring);
+    vAlpha = smoothstep(16.0, 10.0, abs(p.x)) * smoothstep(-11.0, -3.0, p.z) * smoothstep(6.0, 2.0, p.z);
   }
 `;
 const gridFrag = /* glsl */ `
@@ -167,10 +166,11 @@ const sunFrag = /* glsl */ `
     vec3 col = mix(uC1, mix(uC3, vec3(1.0, 0.8, 0.95), 0.25), smoothstep(0.1, 0.95, y));
     // bands: thicker towards the bottom, sliding downwards
     float k = smoothstep(0.55, 0.0, y);
-    float band = step(k * 0.55, fract(vP.y * 7.0 + uTime * 0.18));
+    float fb = fract(vP.y * 7.0 + uTime * 0.06);
+    float band = smoothstep(k * 0.55, k * 0.55 + 0.08, fb);
     float glow = exp(-max(r - 1.0, 0.0) * 5.0) * 0.1 * smoothstep(2.0, 1.3, r); // fades out before the quad's edge
     vec3 c = col * (disc * mix(1.0, band, step(y, 0.55)) * 0.2 + glow * (1.0 - disc));
-    gl_FragColor = vec4(c * uAppear * (0.9 + uBeat * 0.15), 1.0);
+    gl_FragColor = vec4(c * uAppear, 1.0);
   }
 `;
 
@@ -268,10 +268,10 @@ const heartVert = /* glsl */ `
   void main() {
     // plasma flowing through the muscle: worked out per vertex (about 28k of them) rather than
     // per pixel, which kept the GPU busy when the heart filled the screen during the dive
-    vec3 w = position * 1.5 + vec3(0.0, 0.0, uTime * 0.22);
+    vec3 w = position * 0.95 + vec3(0.0, 0.0, uTime * 0.16); // broad shapes, so large triangles stay smooth
     vec2 o1 = vec2(fbm(w), fbm(w + vec3(5.2, 1.3, 2.7)));
     float pf = fbm(w + 3.5 * vec3(o1, 0.0) + vec3(1.7, 9.2, 0.0));
-    float o2 = vnoise(w * 2.0 + 4.0 * vec3(o1, 0.0));
+    float o2 = o1.x;
     vec3 deep = mix(vec3(0.05, 0.03, 0.22), uC1 * 0.35, 0.5);
     vec3 plasma = mix(deep, uC2, smoothstep(0.25, 0.75, pf));
     plasma = mix(plasma, uC3 * 1.15, smoothstep(0.42, 0.72, o2));
@@ -342,7 +342,7 @@ const heartFrag = /* glsl */ `
     float band = exp(-abs(vObj.y + 1.0 - uPulseAge * 2.4) * 8.0) * shock;
 
     vec3 col = body + rims + mix(uC0, vec3(1.0), 0.5) * band * 0.35;
-    col *= (0.8 + uBeat * 0.3) * uAppear * uGain;
+    col *= 0.88 * uAppear * uGain;
     col *= front ? 1.0 : 0.22;
     gl_FragColor = vec4(col, 1.0);
   }
@@ -356,7 +356,7 @@ const haloVert = /* glsl */ `
   void main() {
     vP = position.xy;
     vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    mv.xy += position.xy * uScale * 2.4 * (1.0 + uBeat * 0.12);
+    mv.xy += position.xy * uScale * 2.4;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -369,7 +369,7 @@ const haloFrag = /* glsl */ `
   void main() {
     float d = length(vP);
     float a = exp(-d * d * 7.0) * 0.32 + exp(-d * 4.0) * 0.06;
-    gl_FragColor = vec4(mix(uC1, uC2, 0.55) * a * (0.07 + uBeat * 0.12) * uAppear * uGain, 1.0);
+    gl_FragColor = vec4(mix(uC1, uC2, 0.55) * a * 0.08 * uAppear * uGain, 1.0);
   }
 `;
 
@@ -425,7 +425,7 @@ const flowVert = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
     vColor = aKind < 0.5 ? mix(uC1, uC0, 0.4) : mix(uC3, vec3(1.0, 0.75, 0.95), 0.15);
-    vAlpha = aAlpha * uAppear * (0.5 + uBeat * 0.4);
+    vAlpha = aAlpha * uAppear * 0.7;
     gl_PointSize = clamp(34.0 * uPixelRatio / -mv.z, 1.5 * uPixelRatio, 26.0 * uPixelRatio);
   }
 `;
@@ -651,7 +651,6 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   const shift = new ShaderPass(RGBShiftShader);
   shift.uniforms.amount.value = 0;
   composer.addPass(shift);
-  composer.addPass(new FilmPass(0.14, false));
   const vignette = new ShaderPass(VignetteShader);
   vignette.uniforms.offset.value = 1.0;
   vignette.uniforms.darkness.value = 1.1;
@@ -805,7 +804,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     uniforms.uPulseAmp.value = age < 6 ? (reducedMotion ? 0.3 : 1) : 0;
 
     const kick = age < 2 ? Math.exp(-age * 2.4) : 0;
-    bloom.strength = bloomBase + beat * 0.06 + kick * 0.2;
+    bloom.strength = bloomBase + kick * 0.08;
     shift.uniforms.amount.value = kick * 0.0035;
     shift.uniforms.angle.value = t * 0.4;
 
@@ -857,12 +856,12 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
 
     // Adaptive resolution after warm-up
     frames++;
-    if (dt > 0.024) slow++;
+    if (dt > 0.045) slow++; // under ~22 fps; a 30 fps power-saving cap is not "slow"
     if (frames === 60) {
-      // two seconds of mostly slow frames → render at a lower resolution (down to 0.75)
+      // mostly slow frames for a few seconds → render at a lower resolution (down to 1)
       slowWindows = now - bootAt > 3000 && slow > 30 ? slowWindows + 1 : 0;
-      if (slowWindows >= 1 && steps < 4 && dpr > 0.75) {
-        dpr = Math.max(0.75, dpr - 0.25);
+      if (slowWindows >= 2 && steps < 2 && dpr > 1) {
+        dpr = Math.max(1, dpr - 0.25);
         steps++;
         slowWindows = 0;
         renderer.setPixelRatio(dpr);

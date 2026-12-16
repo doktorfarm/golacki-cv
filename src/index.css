@@ -363,8 +363,6 @@ html { background: var(--bg); }
 .art-stn .tagline { align-self: flex-start; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 3px; background: rgba(8, 8, 11, .7); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .art-stn *, .wip-dot { animation: none !important; } }
 
-/* each heartbeat flashes the status box */
-.beat .pstatus { border-color: rgba(196, 181, 253, .8); box-shadow: 0 0 16px rgba(168, 85, 247, .3); transition-duration: .05s; }
 
 /* Dive: the hero frame stays pinned while the camera flies into the heart; the veil closes over it */
 .dive { height: 220svh; }
