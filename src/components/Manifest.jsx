@@ -1,7 +1,6 @@
 import { useCallback, useRef } from 'react'
 import { hero } from '../data'
 import { useScrollProgress } from '../hooks/useScrollProgress'
-import Orbits from './Orbits'
 
 /** Pinned statement: the words light up one by one as you scroll through it. */
 export default function Manifest() {
@@ -25,9 +24,8 @@ export default function Manifest() {
 
   let i = 0
   return (
-    <section ref={section} className="manifest relative h-[200svh] pt-[14svh]" aria-label="Where I am heading">
+    <section ref={section} className="manifest after-dive relative z-[1] h-[200svh] pt-[14svh]" aria-label="Where I am heading">
       <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
-        <Orbits className="right-[-38%] top-1/2 hidden h-[120svh] w-[120svh] -translate-y-1/2 md:block" />
         <div ref={body} className="wrap w-full origin-left will-change-transform">
           {[hero.seeking].map((b) => (
             <div key={b.label} className="mb-10 last:mb-0 md:mb-14">

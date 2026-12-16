@@ -8,6 +8,7 @@ import {
   DoubleSide,
   BufferAttribute,
   BufferGeometry,
+  CatmullRomCurve3,
   Color,
   LinearSRGBColorSpace,
   Mesh,
@@ -335,10 +336,41 @@ function heartGeometry(buffer) {
   return geo;
 }
 
+// Blood flow, in the heart's own coordinates (y up, the model spans -1..1). Each route starts
+// outside, enters through the tip of a great vessel, runs down into a ventricle and leaves
+// through an artery. Venous blood is drawn blue, arterial blood magenta.
+const ROUTES = [
+  // superior vena cava → right atrium → right ventricle → pulmonary trunk
+  { kind: 0, pts: [[-0.5, 1.45, 0.2], [-0.43, 1.05, 0.17], [-0.43, 0.8, 0.16], [-0.42, 0.35, 0.12], [-0.3, -0.05, 0.2], [-0.12, -0.45, 0.22], [0.02, -0.2, 0.2], [-0.12, 0.25, 0.18], [-0.26, 0.62, 0.16], [-0.28, 0.86, 0.16], [-0.34, 1.15, 0.28], [-0.5, 1.4, 0.35]] },
+  // inferior vena cava → right atrium → right ventricle → pulmonary artery
+  { kind: 0, pts: [[-1.1, 0.5, -0.05], [-0.64, 0.66, -0.03], [-0.5, 0.45, 0.05], [-0.42, 0.3, 0.12], [-0.3, -0.05, 0.2], [-0.12, -0.45, 0.22], [0.02, -0.2, 0.2], [-0.12, 0.25, 0.18], [-0.26, 0.62, 0.16], [-0.28, 0.86, 0.16], [-0.3, 1.1, 0.05], [-0.2, 1.35, -0.1]] },
+  // pulmonary veins → left atrium → left ventricle → aorta → arch branch
+  { kind: 1, pts: [[0.85, 0.95, 0.3], [0.35, 0.65, 0.26], [0.25, 0.35, 0.0], [0.2, -0.1, -0.05], [0.1, -0.7, 0.0], [-0.02, -0.2, -0.05], [0.0, 0.4, -0.02], [0.02, 0.72, -0.05], [-0.03, 0.95, 0.02], [-0.05, 1.05, 0.03], [-0.06, 1.45, 0.03]] },
+  { kind: 1, pts: [[0.9, 0.7, 0.1], [0.35, 0.62, 0.22], [0.25, 0.3, -0.02], [0.18, -0.15, -0.05], [0.12, -0.72, 0.02], [-0.04, -0.25, -0.03], [-0.02, 0.4, 0.0], [0.0, 0.72, -0.02], [-0.15, 0.9, 0.12], [-0.21, 0.97, 0.14], [-0.27, 1.4, 0.2]] },
+];
+
+const flowVert = /* glsl */ `
+  uniform float uPixelRatio;
+  uniform float uAppear;
+  uniform float uBeat;
+  uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC3;
+  attribute float aKind;
+  attribute float aAlpha;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    vColor = aKind < 0.5 ? mix(uC1, uC0, 0.4) : mix(uC3, vec3(1.0, 0.75, 0.95), 0.15);
+    vAlpha = aAlpha * uAppear * (0.5 + uBeat * 0.4);
+    gl_PointSize = clamp(34.0 * uPixelRatio / -mv.z, 1.5 * uPixelRatio, 26.0 * uPixelRatio);
+  }
+`;
+
 function quality(width) {
-  if (width < 600) return { gx: 140, gz: 60, seg: 500, dust: 220 };
-  if (width < 1100) return { gx: 210, gz: 86, seg: 700, dust: 360 };
-  return { gx: 280, gz: 110, seg: 900, dust: 520 };
+  if (width < 600) return { gx: 140, gz: 60, seg: 500, dust: 220, flow: 70 };
+  if (width < 1100) return { gx: 210, gz: 86, seg: 700, dust: 360, flow: 110 };
+  return { gx: 280, gz: 110, seg: 900, dust: 520, flow: 150 };
 }
 
 export function createScene(canvas, { palette, heartUrl, reducedMotion = false, onFirstFrame, onLayout, onTick, onBeat } = {}) {
@@ -349,6 +381,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 90);
+  const view = { hx: 0.5, hy: 0.5, w: 1, h: 1, z: -1 }; // where the heart sits on screen, set by resize()
   const camBase = new Vector3(0, 3.8, 12.5);
 
   const colors = palette.map((c) => new Color(c));
@@ -443,6 +476,53 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
 
   let heart = null;
   let disposed = false;
+
+  // circulation: particles running along ROUTES, faster with every systole
+  let flow = null;
+  function makeFlow() {
+    const routes = ROUTES.map((r) => {
+      const curve = new CatmullRomCurve3(r.pts.map((p) => new Vector3(...p)));
+      return { kind: r.kind, pts: curve.getSpacedPoints(240), len: curve.getLength() };
+    });
+    const n = q.flow * routes.length;
+    const pos = new Float32Array(n * 3);
+    const kind = new Float32Array(n);
+    const alpha = new Float32Array(n);
+    const parts = [];
+    for (let i = 0; i < n; i++) {
+      const r = i % routes.length;
+      kind[i] = routes[r].kind;
+      const a = Math.random() * Math.PI * 2;
+      const rad = Math.sqrt(Math.random()) * 0.045;
+      parts.push({ r, u: Math.random(), v: 0.85 + Math.random() * 0.3, j: [Math.cos(a) * rad, (Math.random() - 0.5) * 0.04, Math.sin(a) * rad] });
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(pos, 3));
+    geo.setAttribute('aKind', new BufferAttribute(kind, 1));
+    geo.setAttribute('aAlpha', new BufferAttribute(alpha, 1));
+    const points = new Points(geo, new ShaderMaterial({ ...additive, vertexShader: flowVert, fragmentShader: dotFrag }));
+    points.frustumCulled = false;
+    points.renderOrder = 3;
+    function step(d) {
+      for (let i = 0; i < n; i++) {
+        const p = parts[i];
+        const rt = routes[p.r];
+        p.u = (p.u + (d * p.v) / rt.len) % 1;
+        const f = p.u * (rt.pts.length - 1);
+        const k = Math.floor(f);
+        const a = rt.pts[k];
+        const b = rt.pts[Math.min(k + 1, rt.pts.length - 1)];
+        const t = f - k;
+        pos[i * 3] = a.x + (b.x - a.x) * t + p.j[0];
+        pos[i * 3 + 1] = a.y + (b.y - a.y) * t + p.j[1];
+        pos[i * 3 + 2] = a.z + (b.z - a.z) * t + p.j[2];
+        alpha[i] = Math.min(1, p.u / 0.08, (1 - p.u) / 0.1);
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.aAlpha.needsUpdate = true;
+    }
+    return { points, step };
+  }
   if (heartUrl) {
     fetch(heartUrl)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
@@ -461,6 +541,9 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
         heart.frustumCulled = depth.frustumCulled = false;
         scene.add(heart);
         objects.push(heart, depth);
+        flow = makeFlow();
+        heart.add(flow.points);
+        objects.push(flow.points);
       })
       .catch(() => {}); // the halo and lines still stand without the model
   }
@@ -523,6 +606,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     if (heart) heart.scale.setScalar(uniforms.uScale.value);
     uniforms.uSpan.value = (visH * camera.aspect) / 2 + 2;
     uniforms.uGain.value = 1;
+    Object.assign(view, { hx, hy, w, h, z: -1 }); // the frame loop applies the offset
     camera.setViewOffset(w, h, -(hx - 0.5) * w, -(hy - 0.5) * h, w, h);
     camera.updateProjectionMatrix();
     Object.assign(layout, { x: hx * w, y: hy * h, r: rPx, w, h });
@@ -645,11 +729,22 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     camAim.z = camBase.z;
     // scrolling down flies the camera in towards the heart, scrolling back pulls it out again
     zoom += (scroll * par - zoom) * (1 - Math.exp(-dt * 5));
-    camera.position.copy(camAim).sub(H).multiplyScalar(1 - zoom * 0.62).add(H);
-    camera.position.y += zoom * 0.6;
+    // the dive accelerates and ends inside the heart
+    const dive = Math.pow(zoom, 1.5);
+    camera.position.copy(camAim).sub(H).multiplyScalar(1 - dive * 0.965).add(H);
     camera.lookAt(H);
+    // while diving, the heart slides from its place beside the copy to the centre of the screen
+    if (Math.abs(zoom - view.z) > 1e-4) {
+      view.z = zoom;
+      const e = Math.min(1, zoom * 1.6);
+      const cx = view.hx + (0.5 - view.hx) * e;
+      const cy = view.hy + (0.5 - view.hy) * e;
+      camera.setViewOffset(view.w, view.h, -(cx - 0.5) * view.w, -(cy - 0.5) * view.h, view.w, view.h);
+      camera.updateProjectionMatrix();
+    }
+    if (flow) flow.step(dt * timeScale * (0.07 + beat * 0.55 + excite * 0.05) * (reducedMotion ? 0.3 : 1));
     if (heart) {
-      heart.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.45 + pointer.x * 0.5 * par + zoom * 1.1;
+      heart.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.45 + pointer.x * 0.5 * par + zoom * 0.8;
       heart.rotation.x = -0.1 - pointer.y * 0.25 * par;
       heart.rotation.z = Math.sin(t * 0.21) * 0.05;
     }

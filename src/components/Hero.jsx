@@ -25,6 +25,9 @@ export default function Hero() {
   const frame = useRef(null)
   const canvas = useRef(null)
   const copy = useRef(null)
+  const dive = useRef(null)
+  const veil = useRef(null)
+  const chrome = useRef(null)
   const scene = useRef(noop)
   const palette = useRef(0)
   const read = useRef({})
@@ -96,18 +99,26 @@ export default function Hero() {
     setTimeout(() => scrollToId('#contact'), reducedMotion ? 0 : 500)
   }
 
-  // On scroll the copy drifts up and fades; the camera rises a little.
+  // The frame stays pinned while you scroll: the copy fades, the camera dives into the heart,
+  // and a veil closes over it so the next section ("Where I am heading") follows straight on.
   const apply = useCallback((p) => {
-    const t = Math.max(0, (p - 0.5) * 2)
-    scene.current.setScroll(t)
-    if (!copy.current) return
-    copy.current.style.transform = `translate3d(0, ${t * -60}px, 0)`
-    copy.current.style.opacity = String(1 - t * 1.2)
+    scene.current?.setScroll(Math.min(1, p / 0.82)) // inside the heart by 82%
+    const out = Math.min(1, p / 0.25)
+    if (copy.current) {
+      copy.current.style.transform = `translate3d(0, ${out * -70}px, 0) scale(${1 - out * 0.06})`
+      copy.current.style.opacity = String(1 - out)
+    }
+    if (chrome.current) chrome.current.style.opacity = String(1 - out)
+    if (veil.current) {
+      const v = Math.min(1, Math.max(0, (p - 0.62) / 0.26))
+      veil.current.style.opacity = String(v * v * (3 - 2 * v))
+    }
   }, [])
-  useScrollProgress(section, apply, 'pass')
+  useScrollProgress(dive, apply, 'sticky')
 
   return (
     <section ref={section} className="hero-s relative" aria-label="Introduction">
+      <div ref={dive} className="dive">
       <div ref={frame} className={`frame ${state}`} onClick={onFrameClick}>
         <div className="grid-bg" aria-hidden="true" />
         <canvas ref={canvas} className="scene" aria-hidden="true" />
@@ -155,20 +166,15 @@ export default function Hero() {
           </div>
         </div>
 
-        <p className="pstatus" aria-hidden="true">
-          ACTIVE // ECG 01 // <b ref={(el) => (read.current.bpm = el)}>64</b> BPM
-        </p>
-        <p className="phint" aria-hidden="true">Move to steer · click the heart to pulse</p>
+        <div ref={chrome} className="hud">
+          <p className="pstatus" aria-hidden="true">
+            ACTIVE // ECG 01 // <b ref={(el) => (read.current.bpm = el)}>64</b> BPM
+          </p>
+          <p className="phint" aria-hidden="true">Move to steer · click the heart to pulse · scroll to dive in</p>
+        </div>
+        <div ref={veil} className="veil" aria-hidden="true" />
       </div>
-
-      <dl className="tele wrap-s">
-        {hero.facts.map(([big, small]) => (
-          <div key={big} className="tele-card">
-            <dt>{big}</dt>
-            <dd>{small}</dd>
-          </div>
-        ))}
-      </dl>
+      </div>
     </section>
   )
 }

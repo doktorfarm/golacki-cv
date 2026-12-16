@@ -136,10 +136,6 @@ export const projects = [
   },
 ]
 
-export const about = {
-  text: 'I am a fifth-year medical student with master’s degrees in pharmacy and biology. Above all, I want to become a paediatric cardiac surgeon. I have worked at the bedside in paediatric cardiac surgery, at a CRO, as a medical writer and in a pharmacy. So I know what a problem looks like from every side before I start building a solution.',
-}
-
 // `to: null` = "now"
 export const experience = [
   { from: '2025', to: null, role: 'Chief Operating Officer', org: 'Sarovi, Warsaw', tag: 'Business' },

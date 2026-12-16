@@ -1,8 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { useScrollProgress } from '../hooks/useScrollProgress'
-import { about, certificates, education, experience, hero, person, publications, skills, talks } from '../data'
+import { certificates, education, experience, hero, person, publications, skills, talks } from '../data'
 import { ArrowUpRight, Reveal, Roll } from './motion'
-import Orbits from './Orbits'
 import SectionHead from './SectionHead'
 
 function BlockTitle({ title, note }) {
@@ -51,7 +50,6 @@ export default function About() {
   useScrollProgress(col, draw, 'pass')
   return (
     <section id="about" className="relative isolate pt-24 md:pt-36">
-      <Orbits className="left-[-22%] top-[38%] hidden h-[760px] w-[760px] lg:block" />
       <div className="wrap">
         <SectionHead ghost="Path" dir={-1} title="Clinic, laboratory," hollow="pharmacy, business" />
 
@@ -67,10 +65,10 @@ export default function About() {
         <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-14">
           <div className="flex flex-col gap-4 lg:sticky lg:top-[110px]">
           <Reveal className="card p-6 md:p-8">
-            <p className="m-0 max-w-[44ch] text-[17px] leading-[1.65]">{about.text}</p>
+            <h3 className="m-0 text-[22px] leading-tight">Full CV</h3>
             {SHOW_CV && (
               <>
-                <a className="btn btn-fill mt-7" href={person.cvUrl} target="_blank" rel="noopener noreferrer">
+                <a className="btn btn-fill mt-6" href={person.cvUrl} target="_blank" rel="noopener noreferrer">
                   <Roll>Download CV (PDF)</Roll>
                   <ArrowUpRight style={{ transform: 'rotate(135deg)' }} />
                 </a>

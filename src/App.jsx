@@ -35,8 +35,8 @@ export default function App() {
       <Nav />
       <main id="top">
         <Hero />
-        <Marquee />
         <Manifest />
+        <Marquee />
         <Projects />
         <About />
         <Faq />
