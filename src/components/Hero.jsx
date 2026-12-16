@@ -102,11 +102,17 @@ export default function Hero() {
       copy.current.style.opacity = String(1 - out)
     }
     if (chrome.current) chrome.current.style.opacity = String(1 - out)
+    // the veil closes over the heart (62–80%), the heart stops and is hidden (from 84%), then the
+    // veil opens again onto the page's own canvas (ChapterBg), which carries on with the blood flow
     if (veil.current) {
-      const v = Math.min(1, Math.max(0, (p - 0.62) / 0.26))
+      const up = Math.min(1, Math.max(0, (p - 0.62) / 0.18))
+      const down = Math.min(1, Math.max(0, (p - 0.86) / 0.1))
+      const v = up * (1 - down)
       veil.current.style.opacity = String(v * v * (3 - 2 * v))
     }
-    scene.current?.setCovered?.(p >= 0.89) // the veil is fully closed from 88%
+    const gone = p >= 0.84
+    frame.current?.classList.toggle('gone', gone)
+    scene.current?.setCovered?.(gone)
   }, [])
   // GSAP ScrollTrigger drives the dive; `scrub` lets the camera catch up with the scroll smoothly
   useEffect(() => {

@@ -1,7 +1,7 @@
 // Hero scene in the STN Platform style: a plasma heart (procedural, one shader quad) that beats,
 // warps and swirls like a living orb, three thin ECG telemetry lines through it, a calm particle
 // wave underneath that ripples with every beat, and faint star dust.
-// Post-processing: UnrealBloom, RGBShift (only during a pulse), Film grain, Vignette, Output.
+// Post-processing: UnrealBloom (soft), Vignette, Output.
 // The caller gets the heart's screen position (to draw the dial) and a slow telemetry tick.
 import {
   AdditiveBlending,
@@ -12,7 +12,6 @@ import {
   CatmullRomCurve3,
   Color,
   LinearSRGBColorSpace,
-  LineSegments,
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
@@ -28,7 +27,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RGBShiftShader } from 'three/addons/shaders/RGBShiftShader.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 
 const H = new Vector3(0, 2.2, -1); // heart centre in the world
@@ -120,33 +118,8 @@ const dotFrag = /* glsl */ `
   }
 `;
 
-// Synthwave grid on the same rolling surface as the particle wave: lines run towards the
-// viewer and the cross lines scroll in, so the floor keeps flowing under the heart.
-const gridVert = /* glsl */ `
-  ${SHARED}
-  attribute float aScroll;
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    vec3 p = position;
-    if (aScroll > 0.5) p.z = -12.0 + mod(p.z + 12.0 + uTime * 0.3, 18.0);
-    float h = waveH(p.xz, uTime);
-    float ring = beatRing(p.xz) * 0.5 + pulseRing(p.xz);
-    p.y = h + mouseBump(p.xz) * 0.9 + ring * 1.3 - 0.02;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    float u = (p.x + 16.0) / 32.0;
-    float depth = smoothstep(-12.0, 3.0, p.z);
-    vColor = grad(u) * (0.07 + 0.12 * depth + 0.5 * ring);
-    vAlpha = smoothstep(16.0, 10.0, abs(p.x)) * smoothstep(-11.0, -3.0, p.z) * smoothstep(6.0, 2.0, p.z);
-  }
-`;
-const gridFrag = /* glsl */ `
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() { gl_FragColor = vec4(vColor * vAlpha, 1.0); }
-`;
-
-// Synthwave sun low on the horizon behind the heart, its lower half cut by bands that drift down.
+// A soft horizon arc low behind the heart, a streak of light gliding along it now and then
+// (the same arc closes the page in lib/chapterScene.js).
 const sunVert = /* glsl */ `
   varying vec2 vP;
   void main() {
@@ -157,24 +130,22 @@ const sunVert = /* glsl */ `
 const sunFrag = /* glsl */ `
   uniform float uTime;
   uniform float uAppear;
-  uniform float uBeat;
   uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
   varying vec2 vP;
   void main() {
-    float r = length(vP);
-    float disc = smoothstep(1.0, 0.985, r);
-    float y = vP.y * 0.5 + 0.5;                      // 0 bottom, 1 top
-    vec3 col = mix(uC1, mix(uC3, vec3(1.0, 0.8, 0.95), 0.25), smoothstep(0.1, 0.95, y));
-    // bands: thicker towards the bottom, sliding downwards
-    float k = smoothstep(0.55, 0.0, y);
-    float fb = fract(vP.y * 7.0 + uTime * 0.06);
-    float band = smoothstep(k * 0.55, k * 0.55 + 0.08, fb);
-    float glow = exp(-max(r - 1.0, 0.0) * 5.0) * 0.1 * smoothstep(2.0, 1.3, r); // fades out before the quad's edge
-    vec3 c = col * (disc * mix(1.0, band, step(y, 0.55)) * 0.2 + glow * (1.0 - disc));
-    gl_FragColor = vec4(c * uAppear, 1.0);
+    // circle of radius 3 centred below the quad; vP spans -2..2
+    vec2 q = vP - vec2(0.0, -3.6);
+    float d = length(q) - 3.0;
+    float u = atan(q.x, q.y) / 1.2 * 0.5 + 0.5;          // 0..1 across the arc
+    float ends = smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.75, u);
+    float line = exp(-abs(d) * 60.0) * 0.5 + exp(-max(-d, 0.0) * 6.0) * step(d, 0.0) * 0.05;
+    float head = fract(uTime / 7.0) * 1.6 - 0.3;
+    float streak = exp(-pow((u - head) * 12.0, 2.0)) * exp(-abs(d) * 40.0);
+    vec3 col = mix(uC1, uC0, u) * line + uC0 * streak * 0.6;
+    float edge = smoothstep(2.0, 1.6, abs(vP.x)) * smoothstep(2.0, 1.6, abs(vP.y));
+    gl_FragColor = vec4(col * ends * edge * uAppear, 1.0);
   }
 `;
-
 // Faint star dust behind everything
 const dustVert = /* glsl */ `
   ${SHARED}
@@ -486,36 +457,10 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   waveGeo.setAttribute('position', new BufferAttribute(wavePos, 3));
   const wave = new Points(waveGeo, new ShaderMaterial({ ...additive, vertexShader: waveVert, fragmentShader: dotFrag }));
 
-  // Synthwave grid
-  const gridGeo = new BufferGeometry();
-  {
-    const gp = [];
-    const gs = [];
-    const xs = 41, segZ = q.seg > 600 ? 90 : 60;
-    for (let i = 0; i < xs; i++) {
-      const x = -16 + (32 * i) / (xs - 1);
-      for (let k = 0; k < segZ; k++) {
-        const z0 = -12 + (18 * k) / segZ, z1 = -12 + (18 * (k + 1)) / segZ;
-        gp.push(x, 0, z0, x, 0, z1);
-        gs.push(0, 0);
-      }
-    }
-    const zs = 22, segX = q.seg > 600 ? 120 : 80;
-    for (let j = 0; j < zs; j++) {
-      const z = -12 + (18 * j) / zs;
-      for (let k = 0; k < segX; k++) {
-        gp.push(-16 + (32 * k) / segX, 0, z, -16 + (32 * (k + 1)) / segX, 0, z);
-        gs.push(1, 1);
-      }
-    }
-    gridGeo.setAttribute('position', new BufferAttribute(new Float32Array(gp), 3));
-    gridGeo.setAttribute('aScroll', new BufferAttribute(new Float32Array(gs), 1));
-  }
-  const grid = new LineSegments(gridGeo, new ShaderMaterial({ ...additive, vertexShader: gridVert, fragmentShader: gridFrag }));
   const sun = new Mesh(new PlaneGeometry(4, 4), new ShaderMaterial({ ...additive, depthTest: true, vertexShader: sunVert, fragmentShader: sunFrag }));
-  sun.position.set(0, 1.2, -11.5);
-  sun.renderOrder = 4; // after the heart, so the heart hides the sun instead of adding to it
-  sun.scale.setScalar(2.9);
+  sun.position.set(0, 0.6, -11.5);
+  sun.renderOrder = 4; // after the heart, so the heart hides the arc instead of adding to it
+  sun.scale.set(5.5, 2.2, 1);
 
   // Dust
   let seed = 11;
@@ -563,7 +508,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   const halo = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ ...additive, vertexShader: haloVert, fragmentShader: haloFrag }));
   halo.position.copy(H);
 
-  const objects = [sun, dust, grid, wave, lines, halo];
+  const objects = [sun, dust, wave, lines, halo];
   objects.forEach((o) => {
     o.frustumCulled = false;
     scene.add(o);
@@ -644,12 +589,9 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   // Post-processing
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloomBase = 0.28;
-  const bloom = new UnrealBloomPass(new Vector2(256, 256), bloomBase, 0.35, 0.62);
+  const bloomBase = 0.24;
+  const bloom = new UnrealBloomPass(new Vector2(256, 256), bloomBase, 0.35, 0.7);
   composer.addPass(bloom);
-  const shift = new ShaderPass(RGBShiftShader);
-  shift.uniforms.amount.value = 0;
-  composer.addPass(shift);
   const vignette = new ShaderPass(VignetteShader);
   vignette.uniforms.offset.value = 1.0;
   vignette.uniforms.darkness.value = 1.1;
@@ -803,9 +745,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     uniforms.uPulseAmp.value = age < 6 ? (reducedMotion ? 0.3 : 1) : 0;
 
     const kick = age < 2 ? Math.exp(-age * 2.4) : 0;
-    bloom.strength = bloomBase + kick * 0.08;
-    shift.uniforms.amount.value = kick * 0.0035;
-    shift.uniforms.angle.value = t * 0.4;
+    bloom.strength = bloomBase + kick * 0.06;
 
     const k = 1 - Math.exp(-dt * 4);
     const m = uniforms.uMouse.value;
