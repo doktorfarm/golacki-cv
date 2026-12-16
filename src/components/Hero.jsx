@@ -13,14 +13,11 @@ const PALETTES = [
   ['#5eead4', '#38bdf8', '#7c3aed', '#c084fc'],
 ]
 
-const TICKS = 180
 const noop = { pulse() {}, setPalette() {}, setScroll() {}, dispose() {} }
-const fmt = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(3)}`
-
 /**
  * Opening screen in the STN Platform system: copy on the left, and on the right an anatomical
- * plasma heart (lib/heartScene.js) beating inside a technical dial: 180 ticks, a crosshair, live axis readouts and
- * leader-line tags. The status box reports the live rate. Clicking the heart, or "Get in touch",
+ * plasma heart (lib/heartScene.js) beating over the ECG lines and the particle wave. The status box
+ * reports the live rate. Clicking the heart, or "Get in touch",
  * sends a pulse through the scene.
  */
 export default function Hero() {
@@ -56,13 +53,9 @@ export default function Hero() {
           },
           onFirstFrame: () => alive && setState('webgl-ready drawn'),
           onLayout: (l) => alive && setLay(l),
-          onTick: ({ bpm, mv, t }) => {
+          onTick: ({ bpm }) => {
             const r = read.current
             if (r.bpm) r.bpm.textContent = String(bpm)
-            if (r.right) r.right.textContent = fmt(mv * 0.9 + 0.04)
-            if (r.left) r.left.textContent = fmt(Math.sin(t * 0.7) * 0.18 + 0.2)
-            if (r.top) r.top.textContent = `${bpm}`
-            if (r.bottom) r.bottom.textContent = `${Math.round(60000 / bpm)} ms`
           },
         })
         scene.current = s
@@ -113,8 +106,6 @@ export default function Hero() {
   }, [])
   useScrollProgress(section, apply, 'pass')
 
-  const dialR = lay ? Math.min(lay.r * 1.75, lay.w * 0.46) : 0
-
   return (
     <section ref={section} className="hero-s relative" aria-label="Introduction">
       <div ref={frame} className={`frame ${state}`} onClick={onFrameClick}>
@@ -131,49 +122,6 @@ export default function Hero() {
             <path className="fw" d="M0 200 H560 L572 186 L584 214 L596 120 L610 250 L622 196 L680 200 H1200" stroke="url(#fg)" strokeWidth="3" fill="none" />
           </svg>
         </div>
-
-        {lay && (
-          <svg className="dial" width={lay.w} height={lay.h} aria-hidden="true">
-            <line className="cross" x1={lay.x} x2={lay.x} y1={0} y2={lay.h} />
-            <line className="cross" x1={0} x2={lay.w} y1={lay.y} y2={lay.y} />
-            <g className="ring" style={{ transformOrigin: `${lay.x}px ${lay.y}px` }}>
-              <circle className="rim" cx={lay.x} cy={lay.y} r={dialR} />
-              {Array.from({ length: TICKS }, (_, i) => {
-                const a = (i / TICKS) * Math.PI * 2
-                const len = i % 15 === 0 ? 12 : i % 5 === 0 ? 7 : 4
-                const c = Math.cos(a)
-                const s = Math.sin(a)
-                return (
-                  <line
-                    key={i}
-                    className={i % 15 === 0 ? 'tick major' : 'tick'}
-                    x1={lay.x + c * dialR}
-                    y1={lay.y + s * dialR}
-                    x2={lay.x + c * (dialR - len)}
-                    y2={lay.y + s * (dialR - len)}
-                  />
-                )
-              })}
-            </g>
-            {/* leader lines to two points on the heart */}
-            <polyline className="lead" points={`${lay.x - dialR * 0.95},${lay.y - dialR * 0.62} ${lay.x - dialR * 0.62},${lay.y - dialR * 0.62} ${lay.x - lay.r * 0.42},${lay.y - lay.r * 0.5}`} />
-            <circle className="anchor" cx={lay.x - lay.r * 0.42} cy={lay.y - lay.r * 0.5} r="6" />
-            <polyline className="lead" points={`${lay.x + lay.r * 0.05},${lay.y + lay.r * 0.86} ${lay.x + dialR * 0.55},${lay.y + dialR * 0.72} ${lay.x + dialR * 0.95},${lay.y + dialR * 0.72}`} />
-            <circle className="dotp" cx={lay.x + lay.r * 0.05} cy={lay.y + lay.r * 0.86} r="3" />
-          </svg>
-        )}
-        {lay && (
-          <div className="dial-text" aria-hidden="true">
-            <span className="axis" style={{ left: lay.x, top: lay.y - dialR - 26 }}>HR <b ref={(el) => (read.current.top = el)}>64</b></span>
-            <span className="axis" style={{ left: lay.x, top: lay.y + dialR + 12 }}>RR <b ref={(el) => (read.current.bottom = el)}>938 ms</b></span>
-            <span className="axis side" style={{ left: lay.x - dialR - 14, top: lay.y - 8 }}><b ref={(el) => (read.current.left = el)}>+0.200</b></span>
-            <span className="axis side r" style={{ left: lay.x + dialR + 14, top: lay.y - 8 }}><b ref={(el) => (read.current.right = el)}>+0.040</b></span>
-            <span className="tagbox" style={{ right: lay.w - (lay.x - dialR * 0.95), top: lay.y - dialR * 0.62 - 22 }}>
-              PULSE_FIELD_01<br />CARDIO // SYNTHESIS
-            </span>
-            <span className="tagbox" style={{ left: lay.x + dialR * 0.95, top: lay.y + dialR * 0.72 - 14 }}>CORE_RHYTHM</span>
-          </div>
-        )}
 
         <div ref={copy} className="copy will-change-transform">
           <p className="fade kicker">

@@ -264,21 +264,21 @@ const heartFrag = /* glsl */ `
     plasma += vec3(1.0, 0.9, 1.0) * pow(smoothstep(0.6, 1.0, pf), 3.0) * 0.35;
 
     // body: plasma seen through glass, brighter where the wall squeezes
-    vec3 body = plasma * (0.05 + 0.13 * (1.0 - f)) * (1.0 + vSqueeze * 1.4);
+    vec3 body = plasma * (0.12 + 0.3 * (1.0 - f)) * (1.0 + vSqueeze * 0.5);
 
     // several thin rims along the silhouette, each wobbling on its own
     float nz = vnoise(vObj * 3.0 + vec3(t * 0.5));
     float r1 = exp(-abs(f - (0.93 + (nz - 0.5) * 0.05)) * 38.0);
     float r2 = exp(-abs(f - (0.80 + sin(vObj.y * 9.0 + t * 1.8) * 0.04)) * 30.0);
     float r3 = exp(-abs(f - (0.66 + sin(vObj.x * 7.0 - t * 1.3) * 0.05)) * 26.0);
-    vec3 rims = vec3(0.93, 0.9, 1.0) * r1 * 0.32 + mix(uC0, vec3(1.0), 0.25) * r2 * 0.14 + mix(uC3, vec3(1.0), 0.2) * r3 * 0.1;
+    vec3 rims = vec3(0.93, 0.9, 1.0) * r1 * 0.5 + mix(uC0, vec3(1.0), 0.25) * r2 * 0.2 + mix(uC3, vec3(1.0), 0.2) * r3 * 0.14;
 
     // pulse: a bright band runs up the heart
     float shock = uPulseAmp * exp(-uPulseAge * 1.8);
     float band = exp(-abs(vObj.y + 1.0 - uPulseAge * 2.4) * 8.0) * shock;
 
     vec3 col = body + rims + mix(uC0, vec3(1.0), 0.5) * band * 0.35;
-    col *= (0.55 + uBeat * 0.75) * uAppear * uGain;
+    col *= (0.8 + uBeat * 0.3) * uAppear * uGain;
     col *= front ? 1.0 : 0.22;
     gl_FragColor = vec4(col, 1.0);
   }
@@ -305,7 +305,7 @@ const haloFrag = /* glsl */ `
   void main() {
     float d = length(vP);
     float a = exp(-d * d * 7.0) * 0.32 + exp(-d * 4.0) * 0.06;
-    gl_FragColor = vec4(mix(uC1, uC2, 0.55) * a * (0.22 + uBeat * 0.4) * uAppear * uGain, 1.0);
+    gl_FragColor = vec4(mix(uC1, uC2, 0.55) * a * (0.07 + uBeat * 0.12) * uAppear * uGain, 1.0);
   }
 `;
 
@@ -448,21 +448,28 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
       .then((buf) => {
         if (disposed) return;
-        heart = new Mesh(heartGeometry(buf), new ShaderMaterial({ ...additive, side: DoubleSide, vertexShader: heartVert, fragmentShader: heartFrag }));
+        const geo = heartGeometry(buf);
+        // depth pre-pass: only the outer wall is drawn, so the chambers and valves inside
+        // do not pile up into a white blob under additive blending
+        const depth = new Mesh(geo, new ShaderMaterial({ uniforms, vertexShader: heartVert, fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}', side: DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));
+        heart = new Mesh(geo, new ShaderMaterial({ ...additive, depthTest: true, side: DoubleSide, vertexShader: heartVert, fragmentShader: heartFrag }));
+        depth.renderOrder = 1;
+        heart.renderOrder = 2;
+        heart.add(depth);
         heart.position.copy(H);
         heart.scale.setScalar(uniforms.uScale.value);
-        heart.frustumCulled = false;
+        heart.frustumCulled = depth.frustumCulled = false;
         scene.add(heart);
-        objects.push(heart);
+        objects.push(heart, depth);
       })
-      .catch(() => {}); // the halo, lines and dial still stand without the model
+      .catch(() => {}); // the halo and lines still stand without the model
   }
 
   // Post-processing
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloomBase = 0.62;
-  const bloom = new UnrealBloomPass(new Vector2(256, 256), bloomBase, 0.45, 0.38);
+  const bloomBase = 0.28;
+  const bloom = new UnrealBloomPass(new Vector2(256, 256), bloomBase, 0.35, 0.62);
   composer.addPass(bloom);
   const shift = new ShaderPass(RGBShiftShader);
   shift.uniforms.amount.value = 0;
@@ -506,13 +513,13 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     camera.aspect = w / h;
     const wide = w >= 900;
     const hx = wide ? 0.72 : 0.5;
-    const rPx = wide ? Math.min(h * 0.2, w * 0.13) : Math.min(w * 0.21, 92);
+    const rPx = wide ? Math.min(h * 0.2, w * 0.13) : Math.min(w * 0.19, 80);
     // narrow screens: the dial sits at the bottom, above the status box
-    const hy = wide ? 0.5 : (h - Math.min(rPx * 1.75, w * 0.46) - 64) / h;
+    const hy = wide ? 0.5 : (h - rPx - 120) / h;
     // camera distance and the world size of the heart quad for that pixel radius
     const dist = camBase.length();
     const visH = 2 * dist * Math.tan((FOV * Math.PI) / 360);
-    uniforms.uScale.value = (rPx / h) * visH * 0.82; // the model spans -1..1, kept inside the dial
+    uniforms.uScale.value = (rPx / h) * visH; // the model spans -1..1
     if (heart) heart.scale.setScalar(uniforms.uScale.value);
     uniforms.uSpan.value = (visH * camera.aspect) / 2 + 2;
     uniforms.uGain.value = 1;
@@ -592,7 +599,8 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   function frame(now) {
     raf = 0;
     if (!visible || document.hidden) return;
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const raw = Math.min((now - last) / 1000, 0.25);
+    const dt = Math.min(raw, 0.05);
     last = now;
     t += dt * timeScale;
     uniforms.uTime.value = t;
@@ -611,12 +619,12 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     uniforms.uBeatPhase.value = beatPhase;
     uniforms.uBeatAge.value = t - lastBeat;
     uniforms.uBeat.value = reducedMotion ? beat * 0.25 : beat;
-    uniforms.uAppear.value = Math.min(1, uniforms.uAppear.value + dt * (heart ? 0.5 : 0));
+    uniforms.uAppear.value = Math.min(1, uniforms.uAppear.value + raw * (heart ? 0.5 : 0));
     uniforms.uPulseAge.value = age;
     uniforms.uPulseAmp.value = age < 6 ? (reducedMotion ? 0.3 : 1) : 0;
 
     const kick = age < 2 ? Math.exp(-age * 2.4) : 0;
-    bloom.strength = bloomBase + beat * 0.12 + kick * 0.5;
+    bloom.strength = bloomBase + beat * 0.06 + kick * 0.2;
     shift.uniforms.amount.value = kick * 0.0035;
     shift.uniforms.angle.value = t * 0.4;
 

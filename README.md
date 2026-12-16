@@ -15,7 +15,7 @@ npm run build     # produkcyjna wersja w dist/
 ## Gdzie co jest
 
 - `src/data.js`: wszystkie teksty, projekty, doświadczenie, FAQ
-- `src/components/`: sekcje strony; `Hero.jsx` to anatomiczne serce z plazmy w tarczy w stylu STN Platform (`src/lib/heartScene.js`, model `src/assets/heart.bin`)
+- `src/components/`: sekcje strony; `Hero.jsx` to anatomiczne serce z plazmy nad liniami EKG i falą cząsteczek (`src/lib/heartScene.js`, model `src/assets/heart.bin`)
 - `scripts/images.mjs`: zrzuty z `media/` do AVIF/WebP
 
 Wersja publikowana tutaj jest ukryta przed wyszukiwarkami. Zawiera aktualne CV do pobrania (`public/assets/Krzysztof-Golacki-CV.pdf`, z numerem telefonu i adresem e-mail).
