@@ -143,3 +143,33 @@ export const ArrowUpRight = ({ className = 'arr', style }) => (
     <path d="M1 13 13 1M4 1h9v9" />
   </svg>
 )
+
+/**
+ * Zooms its content in as it scrolls into view and back out as it leaves:
+ * full size at the middle of the screen, `amount` smaller at the edges.
+ */
+export function ScrollZoom({ as: Tag = 'div', amount = 0.16, fade = 0.5, className = '', style, children, ...rest }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (reducedMotion) return
+    let last = -2
+    return onFrame(() => {
+      const el = ref.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const vh = window.innerHeight
+      if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) return
+      const d = Math.min(1, Math.abs((r.top + r.height / 2 - vh / 2) / (vh * 0.75)))
+      if (Math.abs(d - last) < 0.002) return
+      last = d
+      const e = d * d * (3 - 2 * d) // smoothstep
+      el.style.transform = `scale(${1 - e * amount})`
+      el.style.opacity = String(1 - e * fade)
+    })
+  }, [amount, fade])
+  return (
+    <Tag ref={ref} className={`will-change-transform ${className}`} style={style} {...rest}>
+      {children}
+    </Tag>
+  )
+}

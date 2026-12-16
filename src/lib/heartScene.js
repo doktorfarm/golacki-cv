@@ -566,6 +566,8 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   document.addEventListener('pointerleave', onLeave);
 
   let scroll = 0;
+  let zoom = 0;
+  const camAim = camBase.clone();
 
   // Loop
   let visible = true;
@@ -638,12 +640,16 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     colors.forEach((c, i) => c.lerp(target[i], 1 - Math.exp(-dt * 2.2)));
 
     const par = reducedMotion ? 0 : 1;
-    camera.position.x += (camBase.x + pointer.x * 0.8 * par - camera.position.x) * k;
-    camera.position.y += (camBase.y + pointer.y * 0.4 * par + scroll * 1.2 * par - camera.position.y) * k;
-    camera.position.z = camBase.z;
+    camAim.x += (camBase.x + pointer.x * 0.8 * par - camAim.x) * k;
+    camAim.y += (camBase.y + pointer.y * 0.4 * par - camAim.y) * k;
+    camAim.z = camBase.z;
+    // scrolling down flies the camera in towards the heart, scrolling back pulls it out again
+    zoom += (scroll * par - zoom) * (1 - Math.exp(-dt * 5));
+    camera.position.copy(camAim).sub(H).multiplyScalar(1 - zoom * 0.62).add(H);
+    camera.position.y += zoom * 0.6;
     camera.lookAt(H);
     if (heart) {
-      heart.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.45 + pointer.x * 0.5 * par;
+      heart.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.45 + pointer.x * 0.5 * par + zoom * 1.1;
       heart.rotation.x = -0.1 - pointer.y * 0.25 * par;
       heart.rotation.z = Math.sin(t * 0.21) * 0.05;
     }

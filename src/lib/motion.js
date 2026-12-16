@@ -50,3 +50,31 @@ export function anchorClick(e) {
   e.preventDefault()
   scrollToId(href)
 }
+
+// Magnetic buttons: a button under the cursor leans a few pixels towards it and springs back on leave.
+export function startMagnetic() {
+  if (reducedMotion || typeof window === 'undefined' || !window.matchMedia('(hover: hover)').matches) return () => {}
+  let el = null
+  const move = (e) => {
+    const t = e.target.closest?.('.btn, .launch')
+    if (t !== el) {
+      if (el) el.style.translate = ''
+      el = t
+    }
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const x = e.clientX - (r.left + r.width / 2)
+    const y = e.clientY - (r.top + r.height / 2)
+    el.style.translate = `${x * 0.22}px ${y * 0.32}px`
+  }
+  const leave = () => {
+    if (el) el.style.translate = ''
+    el = null
+  }
+  document.addEventListener('pointermove', move, { passive: true })
+  document.addEventListener('pointerleave', leave)
+  return () => {
+    document.removeEventListener('pointermove', move)
+    document.removeEventListener('pointerleave', leave)
+  }
+}

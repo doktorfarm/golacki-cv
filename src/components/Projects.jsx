@@ -10,6 +10,36 @@ import Tilt from './Tilt'
 const projects = all.filter((p) => !p.draft)
 const Todo = ({ children }) => <span className="chip todo">{children}</span>
 
+/**
+ * Zoom on scroll: the visual grows from 86% to full size as the card comes up the screen,
+ * while the screenshot inside zooms out from 122% to 100%, as if the camera pulls back.
+ */
+function ZoomIn({ children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (reducedMotion) return
+    let last = -1
+    return onFrame(() => {
+      const el = ref.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const vh = window.innerHeight
+      if (r.bottom < 0 || r.top > vh) return
+      const e = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.75)))
+      if (Math.abs(e - last) < 0.002) return
+      last = e
+      const k = 1 - e * e * (3 - 2 * e)
+      el.style.transform = `scale(${1 - k * 0.14})`
+      el.style.setProperty('--iz', String(1 + k * 0.22))
+    })
+  }, [])
+  return (
+    <div ref={ref} className="zoom-in min-w-0 will-change-transform">
+      {children}
+    </div>
+  )
+}
+
 /** Real screenshots when the project has them, a quiet stand-in otherwise. */
 function Visual({ p }) {
   // screenshots take turns every 4 s
@@ -119,7 +149,9 @@ function Project({ p, i, last }) {
           </a>
         )}
       </div>
-      <Visual p={p} />
+      <ZoomIn>
+        <Visual p={p} />
+      </ZoomIn>
     </article>
     </div>
   )

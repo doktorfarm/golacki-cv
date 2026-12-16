@@ -10,12 +10,17 @@ import Manifest from './components/Manifest'
 import Marquee from './components/Marquee'
 import Nav from './components/Nav'
 import Projects from './components/Projects'
-import { startSmoothScroll } from './lib/motion'
+import { startMagnetic, startSmoothScroll } from './lib/motion'
 
 export default function App() {
   useEffect(() => {
     window.__app = true // tells public/pre.js the bundle booted
-    return startSmoothScroll()
+    const stopScroll = startSmoothScroll()
+    const stopMagnetic = startMagnetic()
+    return () => {
+      stopScroll()
+      stopMagnetic()
+    }
   }, [])
 
   // The intro curtain lifts → drop `pre` so the headline lines rise behind it.
