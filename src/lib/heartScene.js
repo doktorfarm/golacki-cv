@@ -1,19 +1,18 @@
-// Hero scene: "chaos in, rhythm out".
-// Tangled neon ribbons and sparks stream in from the left, pass through a beating glass heart
-// (anatomical model, src/assets/heart.bin), and leave on the right as ordered parallel lines that
-// carry an ECG trace in time with the beat. A particle wave lies underneath and every beat sends a
-// ripple across it. Post-processing uses the built-in three.js passes: Afterimage (motion trails),
-// UnrealBloom, RGBShift (chromatic aberration), Film (grain), Vignette and Output.
-// Almost everything moves in vertex shaders; the CPU updates a handful of uniforms per frame.
+// Hero scene in the STN Platform style: a plasma heart (procedural, one shader quad) that beats,
+// warps and swirls like a living orb, three thin ECG telemetry lines through it, a calm particle
+// wave underneath that ripples with every beat, and faint star dust.
+// Post-processing: UnrealBloom, RGBShift (only during a pulse), Film grain, Vignette, Output.
+// The caller gets the heart's screen position (to draw the dial) and a slow telemetry tick.
 import {
   AdditiveBlending,
+  DoubleSide,
   BufferAttribute,
   BufferGeometry,
   Color,
-  DoubleSide,
   LinearSRGBColorSpace,
   Mesh,
   PerspectiveCamera,
+  PlaneGeometry,
   Points,
   Scene,
   ShaderMaterial,
@@ -23,7 +22,6 @@ import {
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FilmPass } from 'three/addons/postprocessing/FilmPass.js';
@@ -31,23 +29,19 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RGBShiftShader } from 'three/addons/shaders/RGBShiftShader.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 
-// Heart position in the world. Ribbons converge here.
-const HX = 0.0;
-const HY = 2.1;
-const HZ = -1.0;
-const ECG_L = 8.0; // spatial wavelength of the ECG trace on the ordered lines
+const H = new Vector3(0, 2.2, -1); // heart centre in the world
+const ECG_L = 7.0; // spatial wavelength of one beat on the ECG lines
+const FOV = 34;
 
 const SHARED = /* glsl */ `
   uniform float uTime;
-  uniform float uBeatPhase;  // accumulated beats (not wrapped)
-  uniform float uBeatAge;    // seconds since the last R wave
-  uniform vec3 uMouse;       // xz on the ground, y = strength
+  uniform float uBeatPhase;
+  uniform float uBeatAge;
   uniform float uPulseAge;
   uniform float uPulseAmp;
-  uniform float uLanes;
+  uniform vec3 uMouse;
   uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
-
-  const vec3 H = vec3(${HX.toFixed(2)}, ${HY.toFixed(2)}, ${HZ.toFixed(2)});
+  const vec3 HC = vec3(${H.x.toFixed(2)}, ${H.y.toFixed(2)}, ${H.z.toFixed(2)});
 
   vec3 grad(float u) {
     u = clamp(u, 0.0, 1.0) * 3.0;
@@ -57,66 +51,32 @@ const SHARED = /* glsl */ `
   }
   float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
   float g(float x, float m, float s) { float d = (x - m) / s; return exp(-d * d); }
-  // One heartbeat on the ECG: P, Q, R, S, T.
   float ecg(float ph) {
     ph = fract(ph);
-    return 0.13 * g(ph, 0.10, 0.028) - 0.16 * g(ph, 0.205, 0.010) + 1.0 * g(ph, 0.235, 0.014)
-         - 0.30 * g(ph, 0.265, 0.012) + 0.26 * g(ph, 0.44, 0.045);
+    return 0.12 * g(ph, 0.10, 0.028) - 0.15 * g(ph, 0.205, 0.010) + 1.0 * g(ph, 0.235, 0.013)
+         - 0.28 * g(ph, 0.265, 0.012) + 0.24 * g(ph, 0.44, 0.045);
   }
   float beatRing(vec2 p) {
-    float d = length(p - H.xz);
-    float r = uBeatAge * 6.0;
-    return exp(-uBeatAge * 1.6) * exp(-pow(d - r, 2.0) * 0.9);
+    float d = length(p - HC.xz);
+    return exp(-uBeatAge * 1.5) * exp(-pow(d - uBeatAge * 5.5, 2.0) * 0.8);
   }
   float pulseRing(vec2 p) {
-    float d = length(p - H.xz);
-    float r = uPulseAge * 7.5;
-    return uPulseAmp * exp(-uPulseAge * 0.8) * exp(-pow(d - r, 2.0) * 0.5);
+    float d = length(p - HC.xz);
+    return uPulseAmp * exp(-uPulseAge * 0.8) * exp(-pow(d - uPulseAge * 7.0, 2.0) * 0.5);
   }
   float mouseBump(vec2 p) {
     vec2 d = p - uMouse.xz;
-    return uMouse.y * exp(-dot(d, d) * 0.35);
+    return uMouse.y * exp(-dot(d, d) * 0.3);
   }
   float waveH(vec2 p, float t) {
-    // rougher on the chaotic left, calmer on the ordered right
-    float rough = mix(1.45, 0.55, smoothstep(-9.0, 9.0, p.x));
-    float h = sin(p.x * 0.42 + t * 0.55) * 0.5;
-    h += sin(p.x * 0.85 - p.y * 0.55 + t * 0.8) * 0.26 * rough;
-    h += sin(p.y * 0.75 + p.x * 0.18 + t * 0.35) * 0.32;
-    h += sin(p.x * 1.7 + p.y * 1.3 - t * 1.6) * 0.12 * rough * rough;
-    return h * 0.85;
-  }
-  float laneY(float lane) {
-    return H.y + (lane - (uLanes - 1.0) * 0.5) * 0.17;
-  }
-  // Centre line of ribbon i at parameter u (0..1): chaos (x < 0) → heart → order (x > 0).
-  vec3 ribbonPos(float u, float i, float t) {
-    float x = mix(-17.0, 17.0, u);
-    float ph = hash(i + 1.0) * 6.283;
-    float ph2 = hash(i + 7.0) * 6.283;
-    float ph3 = hash(i + 13.0) * 6.283;
-    float f1 = 0.35 + hash(i + 3.0) * 0.5;
-    float f2 = 0.9 + hash(i + 5.0) * 0.9;
-    float sp = 0.6 + hash(i + 9.0) * 1.2;
-
-    // chaos amplitude grows away from the heart
-    float a = smoothstep(0.5, 9.0, -x) * (1.0 + hash(i + 17.0) * 1.3);
-    float yc = sin(x * f1 + t * sp + ph) * 0.9 + sin(x * f2 - t * sp * 1.9 + ph2) * 0.45
-             + sin(x * 0.21 + t * 0.4 + ph3) * 0.8;
-    float zc = sin(x * f1 * 0.7 - t * sp * 0.8 + ph2) * 1.8 + sin(x * f2 * 0.6 + t * 1.3 + ph) * 0.6;
-
-    // order: one lane per ribbon, with the ECG trace travelling outwards
-    float o = smoothstep(0.4, 3.2, x);
-    float lane = mod(i, uLanes);
-    float trace = ecg(uBeatPhase - x / ${ECG_L.toFixed(1)}) * 0.42 * (0.75 + 0.25 * hash(i + 21.0));
-
-    float y = H.y + yc * a + (laneY(lane) - H.y + trace) * o;
-    float z = H.z + zc * a + (lane - (uLanes - 1.0) * 0.5) * 0.06 * o;
-    y += mouseBump(vec2(x, z)) * 0.9 * (1.0 - o * 0.6) + pulseRing(vec2(x, z)) * 1.2;
-    return vec3(x, y, z);
+    float h = sin(p.x * 0.38 + t * 0.45) * 0.45;
+    h += sin(p.x * 0.8 - p.y * 0.5 + t * 0.65) * 0.22;
+    h += sin(p.y * 0.7 + p.x * 0.16 + t * 0.3) * 0.3;
+    return h * 0.8;
   }
 `;
 
+// Particle wave (synth topography)
 const waveVert = /* glsl */ `
   ${SHARED}
   uniform float uSize;
@@ -127,24 +87,21 @@ const waveVert = /* glsl */ `
     vec3 p = position;
     float h = waveH(p.xz, uTime);
     float bump = mouseBump(p.xz);
-    float ring = beatRing(p.xz) * 0.55 + pulseRing(p.xz);
-    p.y = h + bump * 1.3 + ring * 1.5;
+    float ring = beatRing(p.xz) * 0.5 + pulseRing(p.xz);
+    p.y = h + bump * 0.9 + ring * 1.3;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-
     float u = (p.x + 16.0) / 32.0;
-    float crest = smoothstep(-0.3, 0.9, h);
-    float depth = smoothstep(-11.0, 2.0, p.z);
-    vec3 base = vec3(0.5, 0.51, 0.62);
-    vColor = mix(base, grad(u), 0.25 + 0.5 * crest + 0.6 * bump + ring) * (0.2 + 0.4 * crest + 1.6 * ring + 0.7 * bump) * (0.55 + 0.6 * depth);
-    float edge = smoothstep(16.0, 11.0, abs(p.x)) * smoothstep(-11.0, -5.0, p.z) * smoothstep(6.0, 2.5, p.z);
-    float size = uSize * uPixelRatio * (1.0 + ring * 0.9 + bump * 0.5) / -mv.z;
+    float crest = smoothstep(-0.3, 0.8, h);
+    float depth = smoothstep(-12.0, 2.0, p.z);
+    vColor = mix(vec3(0.45, 0.46, 0.58), grad(u), 0.25 + 0.45 * crest + ring) * (0.16 + 0.32 * crest + 1.5 * ring + 0.5 * bump) * (0.5 + 0.6 * depth);
+    float edge = smoothstep(16.0, 11.0, abs(p.x)) * smoothstep(-12.0, -6.0, p.z) * smoothstep(6.0, 2.5, p.z);
+    float size = uSize * uPixelRatio * (1.0 + ring * 0.8) / -mv.z;
     float minSize = 2.0 * uPixelRatio;
     float e = 0.12;
     float dx = (waveH(position.xz + vec2(e, 0.0), uTime) - waveH(position.xz - vec2(e, 0.0), uTime)) / (2.0 * e);
     float dz = (waveH(position.xz + vec2(0.0, e), uTime) - waveH(position.xz - vec2(0.0, e), uTime)) / (2.0 * e);
-    vec3 nrm = normalize(vec3(-dx, 1.0, -dz));
-    float facing = abs(dot(nrm, normalize(cameraPosition - p)));
+    float facing = abs(dot(normalize(vec3(-dx, 1.0, -dz)), normalize(cameraPosition - p)));
     vAlpha = edge * smoothstep(0.04, 0.3, facing) * min(1.0, pow(size / minSize, 2.0));
     gl_PointSize = max(size, minSize);
   }
@@ -157,202 +114,209 @@ const dotFrag = /* glsl */ `
     vec2 c = gl_PointCoord - 0.5;
     float d = dot(c, c);
     if (d > 0.25) discard;
-    float a = smoothstep(0.25, 0.0, d);
-    gl_FragColor = vec4(vColor * a * vAlpha, 1.0);
+    gl_FragColor = vec4(vColor * smoothstep(0.25, 0.0, d) * vAlpha, 1.0);
   }
 `;
 
-const ribbonVert = /* glsl */ `
+// Faint star dust behind everything
+const dustVert = /* glsl */ `
+  ${SHARED}
+  uniform float uPixelRatio;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vec3 p = position;
+    p.y += sin(uTime * 0.2 + p.x * 0.6) * 0.15;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    vColor = vec3(0.75, 0.76, 0.85) * 0.5;
+    vAlpha = 0.5 + 0.5 * sin(uTime * 0.7 + p.z * 3.0 + p.x * 2.0);
+    gl_PointSize = 1.6 * uPixelRatio;
+  }
+`;
+
+// ECG telemetry lines: a quiet, slightly noisy baseline on the left, beats travelling out on the right.
+const lineVert = /* glsl */ `
   ${SHARED}
   attribute float aSide;
-  attribute float aIdx;
+  attribute float aLane;
   uniform float uWidth;
+  uniform float uSpan;
   varying vec3 vColor;
   varying float vSide;
   varying float vFade;
+  vec3 linePos(float u) {
+    float x = HC.x + mix(-uSpan, uSpan, u);
+    float right = smoothstep(-0.2, 1.4, x - HC.x);
+    float noise = (sin(x * 7.0 + uTime * 3.0 + aLane * 4.0) * 0.4 + sin(x * 13.0 - uTime * 5.0 + aLane) * 0.25) * 0.04;
+    float beat = ecg(uBeatPhase - (x - HC.x) / ${ECG_L.toFixed(1)} - aLane * 0.04) * (0.42 - aLane * 0.06);
+    float y = HC.y + (aLane - 1.0) * 0.34 + mix(noise, beat, right);
+    return vec3(x, y + pulseRing(vec2(x, HC.z)) * 0.6, HC.z - 0.4);
+  }
   void main() {
     float u = position.x;
-    vec3 c = ribbonPos(u, aIdx, uTime);
-    vec3 n = ribbonPos(min(u + 0.0015, 1.0), aIdx, uTime) - ribbonPos(max(u - 0.0015, 0.0), aIdx, uTime);
+    vec3 c = linePos(u);
+    vec3 n = linePos(min(u + 0.001, 1.0)) - linePos(max(u - 0.001, 0.0));
     vec3 side = normalize(cross(normalize(n), vec3(0.0, 0.0, 1.0)));
-    float order = smoothstep(0.4, 3.2, c.x);
-    float w = uWidth * mix(0.6 + hash(aIdx + 11.0) * 1.3, 0.85, order) * (1.0 + pulseRing(c.xz) * 2.0);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(c + side * aSide * w, 1.0);
-
-    // chaos burns white-violet and flickers; order takes the palette, lane by lane
-    float flick = 0.75 + 0.25 * sin(uTime * 9.0 + aIdx * 3.1 + c.x * 2.0);
-    vec3 hot = mix(vec3(1.0), uC2, 0.35 + 0.4 * hash(aIdx + 2.0)) * flick;
-    vec3 calm = grad(mod(aIdx, uLanes) / max(uLanes - 1.0, 1.0));
-    float spike = ecg(uBeatPhase - c.x / ${ECG_L.toFixed(1)});
-    float glow = 0.8 + pulseRing(c.xz) * 2.5 + mouseBump(c.xz) * 0.5 + spike * 1.6 * order;
-    vColor = mix(hot, calm, order) * glow * (1.0 - 0.8 * g(c.x, H.x, 1.1)) * mix(0.75, 1.0, order);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(c + side * aSide * uWidth, 1.0);
+    float x = c.x - HC.x;
+    float spike = ecg(uBeatPhase - x / ${ECG_L.toFixed(1)} - aLane * 0.04);
+    vColor = grad(0.2 + aLane * 0.3) * (0.45 + spike * 1.4 * smoothstep(0.0, 1.0, x));
     vSide = aSide;
-    vFade = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
+    // fade at the ends and inside the heart, so the lines pass behind it
+    vFade = smoothstep(0.0, 0.18, u) * smoothstep(1.0, 0.82, u) * (1.0 - 0.85 * g(x, 0.0, 0.9));
   }
 `;
-
-const ribbonFrag = /* glsl */ `
+const lineFrag = /* glsl */ `
   varying vec3 vColor;
   varying float vSide;
   varying float vFade;
   void main() {
-    float a = pow(1.0 - abs(vSide), 1.6) * vFade;
-    gl_FragColor = vec4(vColor * a, 1.0);
+    gl_FragColor = vec4(vColor * pow(1.0 - abs(vSide), 1.5) * vFade, 1.0);
   }
 `;
 
-const nodeVert = /* glsl */ `
-  ${SHARED}
-  attribute float aIdx;
-  attribute float aSpeed;
-  uniform float uPixelRatio;
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    float u = fract(position.x + uTime * aSpeed);
-    vec3 p = ribbonPos(u, aIdx, uTime);
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
-    vColor = mix(grad(u), vec3(1.0), 0.55) * (1.2 + pulseRing(p.xz) * 3.0);
-    vAlpha = smoothstep(0.0, 0.1, u) * smoothstep(1.0, 0.9, u) * (1.0 - g(p.x, H.x, 1.2));
-    gl_PointSize = 48.0 * uPixelRatio / -mv.z;
+// Anatomical plasma heart (model: src/assets/heart.bin). The beat squeezes the ventricles, lifts and
+// twists the apex; the surface wobbles like a living orb, the inside flows with domain-warped plasma
+// and the silhouette carries several thin, independently wobbling rims.
+const NOISE = /* glsl */ `
+  float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float vnoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float fbm(vec3 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { v += a * vnoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
+    return v;
   }
 `;
-
-// Sparks: on the left they swirl in and get sucked into the heart; on the right they leave in lanes.
-const sparkVert = /* glsl */ `
-  ${SHARED}
-  uniform float uPixelRatio;
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    float s1 = position.x, s2 = position.y, s3 = position.z;
-    float right = step(0.7, s1);
-    float s = fract(s2 + uTime * (0.07 + s3 * 0.12) * (1.0 + right * 0.6));
-    vec3 p;
-    if (right < 0.5) {
-      float k = pow(s, 0.65);
-      float spread = 1.0 - k;
-      float x = mix(-17.0, H.x - 0.5, k);
-      float sw = uTime * (1.5 + s3 * 2.0) + s1 * 40.0;
-      p = vec3(x,
-               H.y + (s3 - 0.5) * 7.0 * spread + sin(sw) * 0.6 * spread,
-               H.z + (fract(s1 * 7.31) - 0.5) * 7.0 * spread + cos(sw * 0.8) * 0.6 * spread);
-      vColor = mix(vec3(1.0), uC2, 0.3 + 0.5 * fract(s1 * 3.7)) * (0.8 + 0.4 * k) * (1.0 - 0.7 * smoothstep(0.75, 1.0, k));
-      vAlpha = smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.94, s);
-    } else {
-      float lane = floor(fract(s3 * 13.7) * uLanes);
-      float x = mix(H.x + 0.8, 17.0, s);
-      p = vec3(x, laneY(lane) + ecg(uBeatPhase - x / ${ECG_L.toFixed(1)}) * 0.42, H.z + (lane - (uLanes - 1.0) * 0.5) * 0.06);
-      vColor = grad(lane / max(uLanes - 1.0, 1.0)) * 1.3;
-      vAlpha = smoothstep(0.0, 0.1, s) * smoothstep(1.0, 0.85, s);
-    }
-    p.y += pulseRing(p.xz) * 1.2;
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
-    float size = (14.0 + 18.0 * fract(s1 * 11.3)) * uPixelRatio / -mv.z;
-    float minSize = 1.5 * uPixelRatio;
-    vAlpha *= min(1.0, pow(size / minSize, 2.0)) * (0.7 + 0.3 * sin(uTime * 12.0 + s1 * 90.0));
-    gl_PointSize = max(size, minSize);
-  }
-`;
-
-// Glass heart: iridescent fresnel rim, both faces added together so the inner walls show through.
 const heartVert = /* glsl */ `
   uniform float uTime;
   uniform float uBeat;
   uniform float uAppear;
+  uniform float uPulseAge;
+  uniform float uPulseAmp;
+  uniform vec3 uPtr;
   attribute vec3 aNormal;
   varying vec3 vN;
   varying vec3 vV;
   varying vec3 vObj;
-  float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  varying float vSqueeze;
+  ${NOISE}
   void main() {
-    vec3 n = normalize(aNormal);
     vec3 p = position;
-    // assemble from shards on first appearance
-    float shard = (1.0 - uAppear);
-    p += n * shard * (1.2 + hash3(floor(position * 9.0)) * 2.5);
-    // beat: contract, with a faint travelling ripple over the surface
-    p *= 1.0 + uBeat * 0.075 + sin(position.y * 8.0 - uTime * 6.0) * 0.006 * uBeat;
+    vec3 n = normalize(aNormal);
+    // systole: the lower (ventricular) part squeezes in, the apex rises and twists
+    float lower = smoothstep(0.35, -0.85, p.y);
+    float b = uBeat;
+    p.xz *= 1.0 - b * (0.07 + 0.11 * lower);
+    p.y += b * 0.16 * lower - b * 0.03;
+    float tw = b * 0.22 * lower;
+    p.xz = mat2(cos(tw), -sin(tw), sin(tw), cos(tw)) * p.xz;
+    p *= 1.0 - b * 0.04;
+    // living surface: slow noise wobble, stronger on the beat and during a pulse
+    float shock = uPulseAmp * exp(-uPulseAge * 1.6);
+    float wob = (vnoise(position * 2.6 + vec3(0.0, uTime * 0.6, 0.0)) - 0.5) * (0.035 + b * 0.05 + shock * 0.12);
+    p += n * wob;
+    // assemble from shards when it first appears
+    p += n * (1.0 - uAppear) * (0.8 + h3(floor(position * 9.0)) * 2.0);
     vObj = position;
+    vSqueeze = b * (0.4 + lower);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vN = normalize(normalMatrix * n);
     vV = normalize(-mv.xyz);
     gl_Position = projectionMatrix * mv;
   }
 `;
-
 const heartFrag = /* glsl */ `
   uniform float uTime;
   uniform float uBeat;
   uniform float uAppear;
+  uniform float uGain;
+  uniform float uPulseAge;
+  uniform float uPulseAmp;
   uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
   varying vec3 vN;
   varying vec3 vV;
   varying vec3 vObj;
-  vec3 grad(float u) {
-    u = fract(u) * 3.0;
-    if (u < 1.0) return mix(uC0, uC1, u);
-    if (u < 2.0) return mix(uC1, uC2, u - 1.0);
-    return mix(uC2, uC3, u - 2.0);
-  }
+  varying float vSqueeze;
+  ${NOISE}
   void main() {
     vec3 n = normalize(vN);
-    if (!gl_FrontFacing) n = -n;
-    float f = 1.0 - abs(dot(n, normalize(vV)));
-    float fres = pow(f, 2.4);
-    // thin-film style hue shift across the surface
-    vec3 irid = grad(f * 0.9 + vObj.y * 0.35 + vObj.x * 0.2 + uTime * 0.04);
-    vec3 col = irid * (0.03 + fres * 0.95) + vec3(1.0) * pow(f, 8.0) * 0.7;
-    // light sweeping over the glass
-    float sweep = smoothstep(0.08, 0.0, abs(vObj.y + vObj.x * 0.4 - mod(uTime * 0.5, 3.6) + 1.8));
-    col += vec3(0.8, 0.85, 1.0) * sweep * 0.35 * (0.3 + fres);
-    col *= 0.75 + uBeat * 0.7;
-    float back = gl_FrontFacing ? 1.0 : 0.4;
-    gl_FragColor = vec4(col * back * uAppear, 1.0);
+    bool front = gl_FrontFacing;
+    if (!front) n = -n;
+    float f = 1.0 - abs(dot(n, normalize(vV)));        // 0 facing, 1 at the silhouette
+    float t = uTime;
+
+    // plasma flowing through the muscle
+    vec3 w = vObj * 1.5 + vec3(0.0, 0.0, t * 0.22);
+    vec3 o1 = vec3(fbm(w), fbm(w + vec3(5.2, 1.3, 2.7)), 0.0);
+    float pf = fbm(w + 3.5 * o1 + vec3(1.7, 9.2, 0.0));
+    vec3 o2 = vec3(vnoise(w * 2.0 + 4.0 * o1), 0.0, 0.0);
+    vec3 deep = mix(vec3(0.05, 0.03, 0.22), uC1 * 0.35, 0.5);
+    vec3 plasma = mix(deep, uC2, smoothstep(0.25, 0.75, pf));
+    plasma = mix(plasma, uC3 * 1.15, smoothstep(0.42, 0.72, o2.x));
+    plasma = mix(plasma, uC0 * 1.1, smoothstep(0.5, 0.8, o1.y) * 0.75);
+    plasma = mix(plasma, deep * 0.6, smoothstep(0.45, 0.2, pf) * 0.6);
+    plasma += vec3(1.0, 0.9, 1.0) * pow(smoothstep(0.6, 1.0, pf), 3.0) * 0.35;
+
+    // body: plasma seen through glass, brighter where the wall squeezes
+    vec3 body = plasma * (0.05 + 0.13 * (1.0 - f)) * (1.0 + vSqueeze * 1.4);
+
+    // several thin rims along the silhouette, each wobbling on its own
+    float nz = vnoise(vObj * 3.0 + vec3(t * 0.5));
+    float r1 = exp(-abs(f - (0.93 + (nz - 0.5) * 0.05)) * 38.0);
+    float r2 = exp(-abs(f - (0.80 + sin(vObj.y * 9.0 + t * 1.8) * 0.04)) * 30.0);
+    float r3 = exp(-abs(f - (0.66 + sin(vObj.x * 7.0 - t * 1.3) * 0.05)) * 26.0);
+    vec3 rims = vec3(0.93, 0.9, 1.0) * r1 * 0.32 + mix(uC0, vec3(1.0), 0.25) * r2 * 0.14 + mix(uC3, vec3(1.0), 0.2) * r3 * 0.1;
+
+    // pulse: a bright band runs up the heart
+    float shock = uPulseAmp * exp(-uPulseAge * 1.8);
+    float band = exp(-abs(vObj.y + 1.0 - uPulseAge * 2.4) * 8.0) * shock;
+
+    vec3 col = body + rims + mix(uC0, vec3(1.0), 0.5) * band * 0.35;
+    col *= (0.55 + uBeat * 0.75) * uAppear * uGain;
+    col *= front ? 1.0 : 0.22;
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-// Light inside the heart, flaring with every beat.
-const coreVert = /* glsl */ `
+// Soft halo behind the heart, flaring with the beat.
+const haloVert = /* glsl */ `
+  uniform float uScale;
   uniform float uBeat;
-  uniform float uPixelRatio;
-  uniform float uAppear;
-  varying float vI;
+  varying vec2 vP;
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vP = position.xy;
+    vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    mv.xy += position.xy * uScale * 2.4 * (1.0 + uBeat * 0.12);
     gl_Position = projectionMatrix * mv;
-    vI = (0.12 + uBeat * 0.45) * (0.4 + 0.6 * uAppear);
-    gl_PointSize = (420.0 + uBeat * 260.0) * uPixelRatio / -mv.z;
   }
 `;
-const coreFrag = /* glsl */ `
+const haloFrag = /* glsl */ `
+  uniform float uBeat;
+  uniform float uAppear;
+  uniform float uGain;
   uniform vec3 uC1; uniform vec3 uC2;
-  varying float vI;
+  varying vec2 vP;
   void main() {
-    vec2 c = gl_PointCoord - 0.5;
-    float d = length(c) * 2.0;
-    if (d > 1.0) discard;
-    float a = pow(1.0 - d, 3.0);
-    gl_FragColor = vec4(mix(uC2, uC1, 0.4) * a * vI, 1.0);
+    float d = length(vP);
+    float a = exp(-d * d * 7.0) * 0.32 + exp(-d * 4.0) * 0.06;
+    gl_FragColor = vec4(mix(uC1, uC2, 0.55) * a * (0.22 + uBeat * 0.4) * uAppear * uGain, 1.0);
   }
 `;
 
-function quality(width) {
-  if (width < 600) return { gx: 140, gz: 64, ribbons: 14, lanes: 9, seg: 520, sparks: 500, trails: false };
-  if (width < 1100) return { gx: 210, gz: 90, ribbons: 18, lanes: 11, seg: 700, sparks: 900, trails: true };
-  return { gx: 290, gz: 116, ribbons: 22, lanes: 13, seg: 900, sparks: 1400, trails: true };
-}
-
-/** Decodes src/assets/heart.bin (layout in git history: scripts/heart.mjs). */
+/** Decodes src/assets/heart.bin: [nv, ni] uint32, positions int16x3, uvs uint16x2, indices uint16, normals int8x4. */
 function heartGeometry(buffer) {
   const [nv, ni] = new Uint32Array(buffer, 0, 2);
   const pad = (v) => (v + 3) & ~3;
   let o = 8;
   const P = new Int16Array(buffer, o, nv * 3);
   o += pad(nv * 6);
-  o += nv * 4; // uvs, unused here
+  o += nv * 4;
   const I = new Uint16Array(buffer, o, ni);
   o += pad(ni * 2);
   const N = new Int8Array(buffer, o, nv * 4);
@@ -371,17 +335,21 @@ function heartGeometry(buffer) {
   return geo;
 }
 
-export function createScene(canvas, { palette, heartUrl, reducedMotion = false, onFirstFrame, onBeat } = {}) {
+function quality(width) {
+  if (width < 600) return { gx: 140, gz: 60, seg: 500, dust: 220 };
+  if (width < 1100) return { gx: 210, gz: 86, seg: 700, dust: 360 };
+  return { gx: 280, gz: 110, seg: 900, dust: 520 };
+}
+
+export function createScene(canvas, { palette, heartUrl, reducedMotion = false, onFirstFrame, onLayout, onTick, onBeat } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.setClearColor(new Color().setRGB(0.00016, 0.00016, 0.0002, LinearSRGBColorSpace), 1);
   let dpr = Math.min(window.devicePixelRatio || 1, 1.75);
   renderer.setPixelRatio(dpr);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(36, 1, 0.1, 90);
-  const heartPos = new Vector3(HX, HY, HZ);
-  const lookAt = heartPos.clone();
-  const camBase = new Vector3(0, 3.6, 13);
+  const camera = new PerspectiveCamera(FOV, 1, 0.1, 90);
+  const camBase = new Vector3(0, 3.8, 12.5);
 
   const colors = palette.map((c) => new Color(c));
   const target = palette.map((c) => new Color(c));
@@ -392,138 +360,117 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     uBeatAge: { value: 9 },
     uBeat: { value: 0 },
     uAppear: { value: 0 },
-    uMouse: { value: new Vector3(0, 0, 0) },
     uPulseAge: { value: 99 },
     uPulseAmp: { value: 0 },
-    uLanes: { value: q.lanes },
+    uMouse: { value: new Vector3() },
+    uPtr: { value: new Vector3() },
+    uScale: { value: 1.6 },
+    uGain: { value: 1 },
+    uSpan: { value: 9 },
     uC0: { value: colors[0] },
     uC1: { value: colors[1] },
     uC2: { value: colors[2] },
     uC3: { value: colors[3] },
     uPixelRatio: { value: dpr },
-    uSize: { value: 34 },
-    uWidth: { value: 0.022 },
+    uSize: { value: 30 },
+    uWidth: { value: 0.012 },
   };
   const additive = { uniforms, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending };
 
-  // Particle wave
+  // Wave
   const wavePos = new Float32Array(q.gx * q.gz * 3);
   for (let z = 0, k = 0; z < q.gz; z++) {
     for (let x = 0; x < q.gx; x++, k += 3) {
       wavePos[k] = -16 + (32 * x) / (q.gx - 1);
-      wavePos[k + 2] = -11 + (17 * z) / (q.gz - 1);
+      wavePos[k + 2] = -12 + (18 * z) / (q.gz - 1);
     }
   }
   const waveGeo = new BufferGeometry();
   waveGeo.setAttribute('position', new BufferAttribute(wavePos, 3));
   const wave = new Points(waveGeo, new ShaderMaterial({ ...additive, vertexShader: waveVert, fragmentShader: dotFrag }));
 
-  // Ribbons
-  const verts = q.ribbons * q.seg * 2;
-  const rPos = new Float32Array(verts * 3);
-  const rSide = new Float32Array(verts);
-  const rIdx = new Float32Array(verts);
-  const index = new Uint32Array(q.ribbons * (q.seg - 1) * 6);
-  for (let r = 0, v = 0, ii = 0; r < q.ribbons; r++) {
+  // Dust
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const dPos = new Float32Array(q.dust * 3);
+  for (let i = 0; i < q.dust; i++) {
+    dPos[i * 3] = (rnd() - 0.5) * 34;
+    dPos[i * 3 + 1] = rnd() * 9 - 0.5;
+    dPos[i * 3 + 2] = -6 - rnd() * 10;
+  }
+  const dustGeo = new BufferGeometry();
+  dustGeo.setAttribute('position', new BufferAttribute(dPos, 3));
+  const dust = new Points(dustGeo, new ShaderMaterial({ ...additive, vertexShader: dustVert, fragmentShader: dotFrag }));
+
+  // ECG lines (3 lanes)
+  const lanes = 3;
+  const verts = lanes * q.seg * 2;
+  const lPos = new Float32Array(verts * 3);
+  const lSide = new Float32Array(verts);
+  const lLane = new Float32Array(verts);
+  const lIndex = new Uint32Array(lanes * (q.seg - 1) * 6);
+  for (let l = 0, v = 0, ii = 0; l < lanes; l++) {
     for (let s = 0; s < q.seg; s++) {
       for (const side of [-1, 1]) {
-        rPos[v * 3] = s / (q.seg - 1);
-        rSide[v] = side;
-        rIdx[v] = r;
+        lPos[v * 3] = s / (q.seg - 1);
+        lSide[v] = side;
+        lLane[v] = l;
         v++;
       }
       if (s < q.seg - 1) {
-        const a = (r * q.seg + s) * 2;
-        index.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], ii);
+        const a = (l * q.seg + s) * 2;
+        lIndex.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], ii);
         ii += 6;
       }
     }
   }
-  const ribbonGeo = new BufferGeometry();
-  ribbonGeo.setAttribute('position', new BufferAttribute(rPos, 3));
-  ribbonGeo.setAttribute('aSide', new BufferAttribute(rSide, 1));
-  ribbonGeo.setAttribute('aIdx', new BufferAttribute(rIdx, 1));
-  ribbonGeo.setIndex(new BufferAttribute(index, 1));
-  const ribbons = new Mesh(ribbonGeo, new ShaderMaterial({ ...additive, vertexShader: ribbonVert, fragmentShader: ribbonFrag }));
+  const lineGeo = new BufferGeometry();
+  lineGeo.setAttribute('position', new BufferAttribute(lPos, 3));
+  lineGeo.setAttribute('aSide', new BufferAttribute(lSide, 1));
+  lineGeo.setAttribute('aLane', new BufferAttribute(lLane, 1));
+  lineGeo.setIndex(new BufferAttribute(lIndex, 1));
+  const lines = new Mesh(lineGeo, new ShaderMaterial({ ...additive, vertexShader: lineVert, fragmentShader: lineFrag }));
 
-  // Travelling packets
-  const nCount = q.ribbons * 3;
-  const nPos = new Float32Array(nCount * 3);
-  const nIdx = new Float32Array(nCount);
-  const nSpeed = new Float32Array(nCount);
-  for (let i = 0; i < nCount; i++) {
-    nPos[i * 3] = (i * 0.618) % 1;
-    nIdx[i] = i % q.ribbons;
-    nSpeed[i] = 0.02 + ((i * 37) % 10) / 300;
-  }
-  const nodeGeo = new BufferGeometry();
-  nodeGeo.setAttribute('position', new BufferAttribute(nPos, 3));
-  nodeGeo.setAttribute('aIdx', new BufferAttribute(nIdx, 1));
-  nodeGeo.setAttribute('aSpeed', new BufferAttribute(nSpeed, 1));
-  const nodes = new Points(nodeGeo, new ShaderMaterial({ ...additive, vertexShader: nodeVert, fragmentShader: dotFrag }));
+  // Halo, then the anatomical heart once its model has loaded
+  const halo = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ ...additive, vertexShader: haloVert, fragmentShader: haloFrag }));
+  halo.position.copy(H);
 
-  // Sparks
-  const sPos = new Float32Array(q.sparks * 3);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < sPos.length; i++) sPos[i] = rnd();
-  const sparkGeo = new BufferGeometry();
-  sparkGeo.setAttribute('position', new BufferAttribute(sPos, 3));
-  const sparks = new Points(sparkGeo, new ShaderMaterial({ ...additive, vertexShader: sparkVert, fragmentShader: dotFrag }));
-
-  // Heart core light (shown before the mesh loads too, so the centre is never empty)
-  const coreGeo = new BufferGeometry();
-  coreGeo.setAttribute('position', new BufferAttribute(new Float32Array([HX, HY, HZ]), 3));
-  const core = new Points(coreGeo, new ShaderMaterial({ ...additive, vertexShader: coreVert, fragmentShader: coreFrag }));
-
-  const objects = [wave, ribbons, nodes, sparks, core];
+  const objects = [dust, wave, lines, halo];
   objects.forEach((o) => {
     o.frustumCulled = false;
     scene.add(o);
   });
 
-  // Glass heart, fetched after the scene is already running
   let heart = null;
-  let heartScale = 1.0;
   let disposed = false;
   if (heartUrl) {
     fetch(heartUrl)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
       .then((buf) => {
         if (disposed) return;
-        const geo = heartGeometry(buf);
-        heart = new Mesh(
-          geo,
-          new ShaderMaterial({ ...additive, side: DoubleSide, vertexShader: heartVert, fragmentShader: heartFrag }),
-        );
-        heart.position.copy(heartPos);
-        heart.scale.setScalar(heartScale);
+        heart = new Mesh(heartGeometry(buf), new ShaderMaterial({ ...additive, side: DoubleSide, vertexShader: heartVert, fragmentShader: heartFrag }));
+        heart.position.copy(H);
+        heart.scale.setScalar(uniforms.uScale.value);
         heart.frustumCulled = false;
-        heart.renderOrder = 2;
         scene.add(heart);
         objects.push(heart);
       })
-      .catch(() => {}); // without the mesh the core light and ribbons still read as a heart
+      .catch(() => {}); // the halo, lines and dial still stand without the model
   }
 
-  // Post-processing: all built-in passes
+  // Post-processing
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const trails = new AfterimagePass(0.78);
-  trails.enabled = q.trails && !reducedMotion;
-  composer.addPass(trails);
-  const bloomBase = 0.7;
-  const bloom = new UnrealBloomPass(new Vector2(256, 256), bloomBase, 0.45, 0.3);
+  const bloomBase = 0.62;
+  const bloom = new UnrealBloomPass(new Vector2(256, 256), bloomBase, 0.45, 0.38);
   composer.addPass(bloom);
   const shift = new ShaderPass(RGBShiftShader);
-  shift.uniforms.amount.value = 0.0012;
-  shift.uniforms.angle.value = 0;
+  shift.uniforms.amount.value = 0;
   composer.addPass(shift);
-  const film = new FilmPass(0.22, false);
-  composer.addPass(film);
+  composer.addPass(new FilmPass(0.14, false));
   const vignette = new ShaderPass(VignetteShader);
-  vignette.uniforms.offset.value = 0.95;
-  vignette.uniforms.darkness.value = 1.25;
+  vignette.uniforms.offset.value = 1.0;
+  vignette.uniforms.darkness.value = 1.1;
   composer.addPass(vignette);
   composer.addPass(new OutputPass());
 
@@ -543,43 +490,48 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     renderer.render(scene, camera);
   }
 
-  // Sizing: the camera looks at the heart, and a view offset places it low in the frame,
-  // under the headline.
+  // Layout: where the heart sits on screen and how big it is, decided here and reported to the
+  // page so the dial lines up with it.
   let size = '';
   let drawn = false;
-  let W = 1;
-  let Hh = 1;
-  let heartAt = 0.72;
+  const layout = { x: 0, y: 0, r: 0, w: 1, h: 1 };
   function resize(force = false) {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h || (!force && size === `${w}x${h}`)) return;
     size = `${w}x${h}`;
-    W = w;
-    Hh = h;
     renderer.setSize(w, h, false);
     composer.setPixelRatio(dpr);
     composer.setSize(w, h);
     camera.aspect = w / h;
-    const portrait = camera.aspect < 0.9;
-    const pull = Math.max(1, 1.45 / camera.aspect);
-    camBase.set(0, 3.6 + (pull - 1) * 0.8, 13 * Math.min(pull, 1.75));
-    heartScale = portrait ? 1.3 : 1.1;
-    if (heart) heart.scale.setScalar(heartScale);
-    heartAt = portrait ? 0.865 : h < 780 ? 0.82 : 0.79;
-    camera.setViewOffset(w, h, 0, -(heartAt - 0.5) * h, w, h);
+    const wide = w >= 900;
+    const hx = wide ? 0.72 : 0.5;
+    const rPx = wide ? Math.min(h * 0.2, w * 0.13) : Math.min(w * 0.21, 92);
+    // narrow screens: the dial sits at the bottom, above the status box
+    const hy = wide ? 0.5 : (h - Math.min(rPx * 1.75, w * 0.46) - 64) / h;
+    // camera distance and the world size of the heart quad for that pixel radius
+    const dist = camBase.length();
+    const visH = 2 * dist * Math.tan((FOV * Math.PI) / 360);
+    uniforms.uScale.value = (rPx / h) * visH * 0.82; // the model spans -1..1, kept inside the dial
+    if (heart) heart.scale.setScalar(uniforms.uScale.value);
+    uniforms.uSpan.value = (visH * camera.aspect) / 2 + 2;
+    uniforms.uGain.value = 1;
+    camera.setViewOffset(w, h, -(hx - 0.5) * w, -(hy - 0.5) * h, w, h);
     camera.updateProjectionMatrix();
+    Object.assign(layout, { x: hx * w, y: hy * h, r: rPx, w, h });
+    onLayout?.({ ...layout });
     if (drawn) draw();
   }
   const ro = new ResizeObserver(() => resize());
   ro.observe(canvas);
   resize();
 
-  // Pointer: parallax, a lift in the wave, and the heart speeds up when you come close
-  const pointer = new Vector2(0, 0);
-  const mouseTarget = new Vector3(0, 0, 0);
+  // Pointer: parallax, the wave lifts under it, the heart's edge reaches for it and its rate rises
+  const pointer = new Vector2();
+  const ptrTarget = new Vector3();
+  const mouseTarget = new Vector3();
   let inside = false;
-  let nearHeart = 0;
+  let near = 0;
   function onMove(e) {
     const r = canvas.getBoundingClientRect();
     if (e.clientY < r.top || e.clientY > r.bottom) {
@@ -587,24 +539,26 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
       return;
     }
     inside = true;
-    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-    const ny = -((e.clientY - r.top) / r.height) * 2 + 1;
-    pointer.set(nx, ny);
-    mouseTarget.set(nx * 13, 0, -1 - ny * 3);
-    const dx = (e.clientX - r.left) / r.width - 0.5;
-    const dy = (e.clientY - r.top) / r.height - heartAt;
-    nearHeart = Math.max(0, 1 - Math.hypot(dx * (W / Hh), dy) / 0.22);
+    const px = e.clientX - r.left;
+    const py = e.clientY - r.top;
+    pointer.set((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1);
+    mouseTarget.set(pointer.x * 12, 0, -1 - pointer.y * 3);
+    const unit = layout.r;
+    const lx = (px - layout.x) / unit;
+    const ly = -(py - layout.y) / unit;
+    const dist = Math.hypot(lx, ly);
+    near = Math.max(0, 1 - (dist - 0.6) / 1.4);
+    ptrTarget.set(lx, ly, Math.min(1, near) * (dist < 1.4 ? 1 : 0));
   }
   const onLeave = () => {
     inside = false;
-    nearHeart = 0;
+    near = 0;
+    ptrTarget.z = 0;
   };
   window.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('pointerleave', onLeave);
 
-  // Scroll from the page: 0 at the top of the hero, 1 when it has scrolled away
   let scroll = 0;
-  let scrollVel = 0;
 
   // Loop
   let visible = true;
@@ -614,14 +568,19 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   let pulseAt = -99;
   let beatPhase = 0.6;
   let lastBeat = -9;
-  let bpm = 68;
-  let shownBpm = 0;
+  let bpm = 64;
+  let tickAt = 0;
   let frames = 0;
   let slow = 0;
   let slowWindows = 0;
   let steps = 0;
   const bootAt = performance.now();
-  const timeScale = reducedMotion ? 0.15 : 1;
+  const timeScale = reducedMotion ? 0.2 : 1;
+  const gauss = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
+  const ecgJs = (ph) => {
+    ph -= Math.floor(ph);
+    return 0.12 * gauss(ph, 0.1, 0.028) - 0.15 * gauss(ph, 0.205, 0.01) + gauss(ph, 0.235, 0.013) - 0.28 * gauss(ph, 0.265, 0.012) + 0.24 * gauss(ph, 0.44, 0.045);
+  };
   const io = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     if (visible) start();
@@ -629,8 +588,6 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   io.observe(canvas);
   const onVis = () => !document.hidden && start();
   document.addEventListener('visibilitychange', onVis);
-
-  const gauss = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
 
   function frame(now) {
     raf = 0;
@@ -640,59 +597,47 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     t += dt * timeScale;
     uniforms.uTime.value = t;
 
-    // Heart rhythm: 68 bpm at rest, faster when the pointer is near or after a pulse
     const age = now / 1000 - pulseAt;
-    const excite = Math.max(nearHeart * 0.6, age < 5 ? Math.exp(-age * 0.5) : 0);
-    const want = 68 + excite * 54;
-    bpm += (want - bpm) * (1 - Math.exp(-dt * 1.5));
+    const excite = Math.max(near * 0.45, age < 6 ? Math.exp(-age * 0.45) : 0);
+    bpm += (64 + excite * 56 - bpm) * (1 - Math.exp(-dt * 1.4));
     const before = beatPhase;
     beatPhase += (dt * timeScale * bpm) / 60;
-    // R wave sits at phase 0.235 of each beat
-    if (Math.floor(before - 0.235) !== Math.floor(beatPhase - 0.235)) lastBeat = t;
+    if (Math.floor(before - 0.235) !== Math.floor(beatPhase - 0.235)) {
+      lastBeat = t;
+      onBeat?.();
+    }
     const ph = beatPhase - Math.floor(beatPhase);
-    const beat = gauss(ph, 0.25, 0.05) + 0.55 * gauss(ph, 0.46, 0.06);
+    const beat = gauss(ph, 0.255, 0.05) + 0.45 * gauss(ph, 0.46, 0.055);
     uniforms.uBeatPhase.value = beatPhase;
     uniforms.uBeatAge.value = t - lastBeat;
-    uniforms.uBeat.value = reducedMotion ? beat * 0.3 : beat;
-    const rb = Math.round(bpm);
-    if (onBeat && rb !== shownBpm) {
-      shownBpm = rb;
-      onBeat(rb);
-    }
-
-    uniforms.uAppear.value = Math.min(1, uniforms.uAppear.value + dt * (heart ? 0.45 : 0));
+    uniforms.uBeat.value = reducedMotion ? beat * 0.25 : beat;
+    uniforms.uAppear.value = Math.min(1, uniforms.uAppear.value + dt * (heart ? 0.5 : 0));
     uniforms.uPulseAge.value = age;
-    uniforms.uPulseAmp.value = age < 6 ? (reducedMotion ? 0.35 : 1) : 0;
+    uniforms.uPulseAmp.value = age < 6 ? (reducedMotion ? 0.3 : 1) : 0;
 
-    // Post-processing reacts to the beat, pulses and scroll speed
-    scrollVel *= Math.exp(-dt * 4);
-    const kick = (age < 2 ? Math.exp(-age * 2.2) : 0) + Math.min(1, Math.abs(scrollVel) * 0.6);
-    bloom.strength = bloomBase + beat * 0.18 + kick * 0.6;
-    shift.uniforms.amount.value = 0.0009 + beat * 0.0009 + kick * 0.004;
-    shift.uniforms.angle.value = t * 0.3;
-    if (trails.enabled) trails.uniforms.damp.value = 0.74 + Math.min(0.18, kick * 0.2);
+    const kick = age < 2 ? Math.exp(-age * 2.4) : 0;
+    bloom.strength = bloomBase + beat * 0.12 + kick * 0.5;
+    shift.uniforms.amount.value = kick * 0.0035;
+    shift.uniforms.angle.value = t * 0.4;
 
-    const m = uniforms.uMouse.value;
     const k = 1 - Math.exp(-dt * 4);
+    const m = uniforms.uMouse.value;
     m.x += (mouseTarget.x - m.x) * k;
     m.z += (mouseTarget.z - m.z) * k;
     m.y += ((inside ? 1 : 0) - m.y) * (1 - Math.exp(-dt * 2.5));
+    uniforms.uPtr.value.lerp(ptrTarget, 1 - Math.exp(-dt * 6));
 
-    const ck = 1 - Math.exp(-dt * 2.2);
-    colors.forEach((c, i) => c.lerp(target[i], ck));
+    colors.forEach((c, i) => c.lerp(target[i], 1 - Math.exp(-dt * 2.2)));
 
-    // Camera: pointer parallax, and a dolly towards the heart while the hero scrolls away
     const par = reducedMotion ? 0 : 1;
-    const dolly = reducedMotion ? 0 : scroll;
-    camera.position.x += (camBase.x + pointer.x * 1.2 * par - camera.position.x) * k;
-    camera.position.y += (camBase.y + pointer.y * 0.6 * par + dolly * 1.5 - camera.position.y) * k;
-    camera.position.z += (camBase.z * (1 - dolly * 0.45) - camera.position.z) * k;
-    camera.lookAt(lookAt);
-
+    camera.position.x += (camBase.x + pointer.x * 0.8 * par - camera.position.x) * k;
+    camera.position.y += (camBase.y + pointer.y * 0.4 * par + scroll * 1.2 * par - camera.position.y) * k;
+    camera.position.z = camBase.z;
+    camera.lookAt(H);
     if (heart) {
-      heart.rotation.y = Math.sin(t * 0.25) * 0.55 + pointer.x * 0.5 * par + dolly * 1.2;
-      heart.rotation.x = -0.12 + pointer.y * -0.25 * par;
-      heart.rotation.z = Math.sin(t * 0.18) * 0.06;
+      heart.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.45 + pointer.x * 0.5 * par;
+      heart.rotation.x = -0.1 - pointer.y * 0.25 * par;
+      heart.rotation.z = Math.sin(t * 0.21) * 0.05;
     }
 
     draw();
@@ -701,22 +646,23 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
       onFirstFrame();
       onFirstFrame = null;
     }
+    if (onTick && now - tickAt > 120) {
+      tickAt = now;
+      onTick({ bpm: Math.round(bpm), mv: ecgJs(beatPhase - 0.02), phase: ph, t });
+    }
 
-    // Adaptive quality: after warm-up and two slow windows in a row, drop trails, then resolution.
+    // Adaptive resolution after warm-up
     frames++;
     if (dt > 0.024) slow++;
     if (frames === 90) {
       slowWindows = now - bootAt > 3000 && slow > 60 ? slowWindows + 1 : 0;
-      if (slowWindows >= 2 && steps < 3) {
+      if (slowWindows >= 2 && steps < 2 && dpr > 1) {
+        dpr = Math.max(1, dpr - 0.25);
         steps++;
         slowWindows = 0;
-        if (trails.enabled) trails.enabled = false;
-        else if (dpr > 1) {
-          dpr = Math.max(1, dpr - 0.25);
-          renderer.setPixelRatio(dpr);
-          uniforms.uPixelRatio.value = dpr;
-          resize(true);
-        }
+        renderer.setPixelRatio(dpr);
+        uniforms.uPixelRatio.value = dpr;
+        resize(true);
       }
       frames = 0;
       slow = 0;
@@ -743,7 +689,6 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
       list.forEach((c, i) => target[i].set(c));
     },
     setScroll(p) {
-      scrollVel += (p - scroll) * 30;
       scroll = p;
     },
     dispose() {

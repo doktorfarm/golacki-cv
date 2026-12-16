@@ -114,14 +114,14 @@ export const projects = [
     },
   },
   {
-    key: 'gantt',
+    key: 'stn',
     wip: true, // shows an "under construction" badge and an animated stand-in
-    name: ['Multimodal ', 'Student Gantt'],
-    meta: ['For students', 'Under construction'],
+    name: ['STN ', 'Platform'],
+    meta: ['Multimodal student platform', 'Under construction'],
     url: TODO,
     description:
-      'Under construction. A study planner for students built around one Gantt timeline. Details and screenshots soon.',
-    tags: ['In development'],
+      'Under construction. A multimodal platform for students, built in the same visual system as this site: live simulations, telemetry and one place to work. Details and screenshots soon.',
+    tags: ['In development', 'Multimodal', 'For students'],
     tech: [],
   },
   {

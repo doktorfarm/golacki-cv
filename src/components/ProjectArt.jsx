@@ -39,34 +39,52 @@ function CalArt() {
   )
 }
 
-/** Under construction: a Gantt timeline that keeps drawing itself. */
-function GanttArt() {
-  const rows = [
-    ['Lectures', 0, 46],
-    ['Lab reports', 18, 34],
-    ['Clinical rotation', 30, 52],
-    ['Exam prep', 58, 30],
-    ['Thesis', 12, 74],
-  ]
+/** Under construction: a small STN Platform dial with a swirl of particles turning inside it. */
+function StnArt() {
+  const ticks = useMemo(
+    () =>
+      Array.from({ length: 120 }, (_, i) => {
+        const a = (i / 120) * Math.PI * 2
+        const l = i % 10 === 0 ? 7 : 3.5
+        return [50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40, 50 + Math.cos(a) * (40 - l), 50 + Math.sin(a) * (40 - l), i % 10 === 0]
+      }),
+    [],
+  )
+  const dots = useMemo(() => {
+    let seed = 97
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    return Array.from({ length: 90 }, (_, i) => {
+      const arm = i % 3
+      const r = 4 + rnd() * 30
+      const a = arm * 2.09 + r * 0.11 + rnd() * 0.5
+      return { x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r * 0.62, s: 0.5 + rnd() * 1.2, c: arm }
+    })
+  }, [])
   return (
-    <div className="art art-gantt">
-      <span className="relative flex items-center gap-2"><i className="wip-dot" />Multimodal Student Gantt</span>
-      <div className="gantt" aria-hidden="true">
-        <div className="weeks">{Array.from({ length: 12 }, (_, i) => <i key={i}>W{i + 1}</i>)}</div>
-        {rows.map(([label, start, len], i) => (
-          <div className="row" key={label}>
-            <b>{label}</b>
-            <span><em style={{ left: `${start}%`, width: `${len}%`, animationDelay: `${i * 0.35}s` }} /></span>
-          </div>
-        ))}
-        <div className="now" />
-      </div>
-      <span className="relative tape">Under construction // building</span>
+    <div className="art art-stn">
+      <span className="relative flex items-center gap-2"><i className="wip-dot" />PLATFORM // STN</span>
+      <svg className="stn-dial" viewBox="0 0 100 100" aria-hidden="true">
+        <line x1="50" y1="2" x2="50" y2="98" className="x" />
+        <line x1="2" y1="50" x2="98" y2="50" className="x" />
+        <g className="ring">
+          <circle cx="50" cy="50" r="40" className="rim" />
+          {ticks.map(([x1, y1, x2, y2, major], i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className={major ? 'tk mj' : 'tk'} />
+          ))}
+        </g>
+        <g className="swirl">
+          {dots.map((d, i) => (
+            <circle key={i} cx={d.x} cy={d.y} r={d.s * 0.55} className={`p p${d.c}`} />
+          ))}
+        </g>
+        <circle cx="50" cy="50" r="2.2" className="core" />
+      </svg>
+      <span className="relative tagline">ACTIVE // BUILD 01 // UNDER CONSTRUCTION</span>
     </div>
   )
 }
 
-const arts = { gen: GenArt, cal: CalArt, gantt: GanttArt }
+const arts = { gen: GenArt, cal: CalArt, stn: StnArt }
 
 export default function ProjectArt({ id }) {
   const Art = arts[id]
