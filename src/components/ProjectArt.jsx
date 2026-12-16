@@ -39,7 +39,7 @@ function CalArt() {
   )
 }
 
-/** Under construction: a small STN Platform dial with a swirl of particles turning inside it. */
+/** Gantra, in production: a small dial with a swirl of particles turning inside it. */
 function StnArt() {
   const ticks = useMemo(
     () =>
@@ -62,7 +62,7 @@ function StnArt() {
   }, [])
   return (
     <div className="art art-stn">
-      <span className="relative flex items-center gap-2"><i className="wip-dot" />PLATFORM // STN</span>
+      <span className="relative flex items-center gap-2"><i className="wip-dot" />GANTRA // IN PRODUCTION</span>
       <svg className="stn-dial" viewBox="0 0 100 100" aria-hidden="true">
         <line x1="50" y1="2" x2="50" y2="98" className="x" />
         <line x1="2" y1="50" x2="98" y2="50" className="x" />
@@ -79,7 +79,7 @@ function StnArt() {
         </g>
         <circle cx="50" cy="50" r="2.2" className="core" />
       </svg>
-      <span className="relative tagline">ACTIVE // BUILD 01 // UNDER CONSTRUCTION</span>
+      <span className="relative tagline">ACTIVE // BUILD 01 // IN PRODUCTION</span>
     </div>
   )
 }

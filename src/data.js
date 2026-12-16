@@ -68,7 +68,7 @@ export const projects = [
     key: 'glu',
     name: ['Gluko', 'Care'],
     meta: ['Type 1 diabetes, CGM', 'Web app, PWA, demo'],
-    url: 'https://github.com/doktorfarm/GlukoCare',
+    url: TODO, // no public link: the repository stays private
     description:
       'A working prototype of CGM alerts and care coordination for children with type 1 diabetes. A simulated sensor feeds the diabetes clinic, an alert escalates from caregiver A to B and then to an on-call desk, and a clinic and an emergency department work one case together, each in its own system. All data are fictional.',
     tags: ['CGM alerts', 'Clinic ⇄ ED handover', 'ISPAD 2022', 'Fictional data'],
@@ -115,13 +115,13 @@ export const projects = [
   },
   {
     key: 'stn',
-    wip: true, // shows an "under construction" badge and an animated stand-in
-    name: ['STN ', 'Platform'],
-    meta: ['Multimodal student platform', 'Under construction'],
+    wip: true, // shows an "in production" badge and an animated stand-in
+    name: ['Gan', 'tra'],
+    meta: ['Multimodal student platform', 'In production'],
     url: TODO,
     description:
-      'Under construction. A multimodal platform for students, built in the same visual system as this site: live simulations, telemetry and one place to work. Details and screenshots soon.',
-    tags: ['In development', 'Multimodal', 'For students'],
+      'In production. A multimodal platform for students, built in the same visual system as this site: live simulations, telemetry and one place to work. Details and screenshots soon.',
+    tags: ['In production', 'Multimodal', 'For students'],
     tech: [],
   },
   {
