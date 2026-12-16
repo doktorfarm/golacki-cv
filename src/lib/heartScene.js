@@ -5,6 +5,7 @@
 // The caller gets the heart's screen position (to draw the dial) and a slow telemetry tick.
 import {
   AdditiveBlending,
+  NormalBlending,
   DoubleSide,
   BufferAttribute,
   BufferGeometry,
@@ -513,7 +514,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   const grid = new LineSegments(gridGeo, new ShaderMaterial({ ...additive, vertexShader: gridVert, fragmentShader: gridFrag }));
   const sun = new Mesh(new PlaneGeometry(4, 4), new ShaderMaterial({ ...additive, depthTest: true, vertexShader: sunVert, fragmentShader: sunFrag }));
   sun.position.set(0, 1.2, -11.5);
-  sun.renderOrder = 4; // after the heart's depth pass, so the heart hides the sun instead of adding to it
+  sun.renderOrder = 4; // after the heart, so the heart hides the sun instead of adding to it
   sun.scale.setScalar(2.9);
 
   // Dust
@@ -623,18 +624,16 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
       .then((buf) => {
         if (disposed) return;
         const geo = heartGeometry(buf);
-        // depth pre-pass: only the outer wall is drawn, so the chambers and valves inside
-        // do not pile up into a white blob under additive blending
-        const depth = new Mesh(geo, new ShaderMaterial({ uniforms, vertexShader: heartVert, fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}', side: DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));
-        heart = new Mesh(geo, new ShaderMaterial({ ...additive, depthTest: true, side: DoubleSide, vertexShader: heartVert, fragmentShader: heartFrag }));
-        depth.renderOrder = 1;
+        // one opaque pass with its own depth: the outer wall hides the chambers and valves inside.
+        // (A separate depth pre-pass flickered on real GPUs, where the two passes did not land on
+        // exactly the same depth.) It still sorts with the transparent layers, after the floor and lines.
+        heart = new Mesh(geo, new ShaderMaterial({ uniforms, transparent: true, blending: NormalBlending, depthWrite: true, depthTest: true, side: DoubleSide, vertexShader: heartVert, fragmentShader: heartFrag }));
         heart.renderOrder = 2;
-        heart.add(depth);
         heart.position.copy(H);
         heart.scale.setScalar(uniforms.uScale.value);
-        heart.frustumCulled = depth.frustumCulled = false;
+        heart.frustumCulled = false;
         scene.add(heart);
-        objects.push(heart, depth);
+        objects.push(heart);
         flow = makeFlow();
         heart.add(flow.points);
         objects.push(flow.points);
