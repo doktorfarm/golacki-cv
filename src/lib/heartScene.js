@@ -11,6 +11,7 @@ import {
   CatmullRomCurve3,
   Color,
   LinearSRGBColorSpace,
+  LineSegments,
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
@@ -116,6 +117,60 @@ const dotFrag = /* glsl */ `
     float d = dot(c, c);
     if (d > 0.25) discard;
     gl_FragColor = vec4(vColor * smoothstep(0.25, 0.0, d) * vAlpha, 1.0);
+  }
+`;
+
+// Synthwave grid on the same rolling surface as the particle wave: lines run towards the
+// viewer and the cross lines scroll in, so the floor keeps flowing under the heart.
+const gridVert = /* glsl */ `
+  ${SHARED}
+  attribute float aScroll;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vec3 p = position;
+    if (aScroll > 0.5) p.z = -12.0 + mod(p.z + 12.0 + uTime * 0.55, 18.0);
+    float h = waveH(p.xz, uTime);
+    float ring = beatRing(p.xz) * 0.5 + pulseRing(p.xz);
+    p.y = h + mouseBump(p.xz) * 0.9 + ring * 1.3 - 0.02;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    float u = (p.x + 16.0) / 32.0;
+    float depth = smoothstep(-12.0, 3.0, p.z);
+    vColor = grad(u) * (0.1 + 0.16 * depth + 0.9 * ring);
+    vAlpha = smoothstep(16.0, 10.0, abs(p.x)) * smoothstep(-12.0, -7.0, p.z) * smoothstep(6.0, 2.0, p.z);
+  }
+`;
+const gridFrag = /* glsl */ `
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() { gl_FragColor = vec4(vColor * vAlpha, 1.0); }
+`;
+
+// Synthwave sun low on the horizon behind the heart, its lower half cut by bands that drift down.
+const sunVert = /* glsl */ `
+  varying vec2 vP;
+  void main() {
+    vP = position.xy;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const sunFrag = /* glsl */ `
+  uniform float uTime;
+  uniform float uAppear;
+  uniform float uBeat;
+  uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
+  varying vec2 vP;
+  void main() {
+    float r = length(vP);
+    float disc = smoothstep(1.0, 0.985, r);
+    float y = vP.y * 0.5 + 0.5;                      // 0 bottom, 1 top
+    vec3 col = mix(uC1, mix(uC3, vec3(1.0, 0.8, 0.95), 0.25), smoothstep(0.1, 0.95, y));
+    // bands: thicker towards the bottom, sliding downwards
+    float k = smoothstep(0.55, 0.0, y);
+    float band = step(k * 0.55, fract(vP.y * 7.0 + uTime * 0.18));
+    float glow = exp(-max(r - 1.0, 0.0) * 5.0) * 0.1 * smoothstep(2.0, 1.3, r); // fades out before the quad's edge
+    vec3 c = col * (disc * mix(1.0, band, step(y, 0.55)) * 0.2 + glow * (1.0 - disc));
+    gl_FragColor = vec4(c * uAppear * (0.9 + uBeat * 0.15), 1.0);
   }
 `;
 
@@ -430,6 +485,37 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   waveGeo.setAttribute('position', new BufferAttribute(wavePos, 3));
   const wave = new Points(waveGeo, new ShaderMaterial({ ...additive, vertexShader: waveVert, fragmentShader: dotFrag }));
 
+  // Synthwave grid
+  const gridGeo = new BufferGeometry();
+  {
+    const gp = [];
+    const gs = [];
+    const xs = 41, segZ = q.seg > 600 ? 90 : 60;
+    for (let i = 0; i < xs; i++) {
+      const x = -16 + (32 * i) / (xs - 1);
+      for (let k = 0; k < segZ; k++) {
+        const z0 = -12 + (18 * k) / segZ, z1 = -12 + (18 * (k + 1)) / segZ;
+        gp.push(x, 0, z0, x, 0, z1);
+        gs.push(0, 0);
+      }
+    }
+    const zs = 22, segX = q.seg > 600 ? 120 : 80;
+    for (let j = 0; j < zs; j++) {
+      const z = -12 + (18 * j) / zs;
+      for (let k = 0; k < segX; k++) {
+        gp.push(-16 + (32 * k) / segX, 0, z, -16 + (32 * (k + 1)) / segX, 0, z);
+        gs.push(1, 1);
+      }
+    }
+    gridGeo.setAttribute('position', new BufferAttribute(new Float32Array(gp), 3));
+    gridGeo.setAttribute('aScroll', new BufferAttribute(new Float32Array(gs), 1));
+  }
+  const grid = new LineSegments(gridGeo, new ShaderMaterial({ ...additive, vertexShader: gridVert, fragmentShader: gridFrag }));
+  const sun = new Mesh(new PlaneGeometry(4, 4), new ShaderMaterial({ ...additive, depthTest: true, vertexShader: sunVert, fragmentShader: sunFrag }));
+  sun.position.set(0, 1.2, -11.5);
+  sun.renderOrder = 4; // after the heart's depth pass, so the heart hides the sun instead of adding to it
+  sun.scale.setScalar(2.9);
+
   // Dust
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -476,7 +562,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
   const halo = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ ...additive, vertexShader: haloVert, fragmentShader: haloFrag }));
   halo.position.copy(H);
 
-  const objects = [dust, wave, lines, halo];
+  const objects = [sun, dust, grid, wave, lines, halo];
   objects.forEach((o) => {
     o.frustumCulled = false;
     scene.add(o);

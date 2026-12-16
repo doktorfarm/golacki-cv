@@ -1,6 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { hero, person } from '../data'
-import { useScrollProgress } from '../hooks/useScrollProgress'
 import { anchorClick, reducedMotion, scrollToId } from '../lib/motion'
 import { hasWebGL } from '../lib/webgl'
 import heartUrl from '../assets/heart.bin?url'
@@ -115,7 +114,29 @@ export default function Hero() {
     }
     scene.current?.setCovered?.(p >= 0.89) // the veil is fully closed from 88%
   }, [])
-  useScrollProgress(dive, apply, 'sticky')
+  // GSAP ScrollTrigger drives the dive; `scrub` lets the camera catch up with the scroll smoothly
+  useEffect(() => {
+    if (reducedMotion) return
+    let alive = true
+    let ctx
+    Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([{ gsap }, { ScrollTrigger }]) => {
+      if (!alive || !dive.current) return
+      gsap.registerPlugin(ScrollTrigger)
+      ctx = gsap.context(() => {
+        const st = { p: 0 }
+        gsap.to(st, {
+          p: 1,
+          ease: 'none',
+          onUpdate: () => apply(st.p),
+          scrollTrigger: { trigger: dive.current, start: 'top top+=66', end: 'bottom bottom', scrub: 0.9 },
+        })
+      })
+    })
+    return () => {
+      alive = false
+      ctx?.revert()
+    }
+  }, [apply])
 
   return (
     <section ref={section} className="hero-s relative" aria-label="Introduction">

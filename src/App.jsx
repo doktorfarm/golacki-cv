@@ -10,6 +10,7 @@ import Manifest from './components/Manifest'
 import Marquee from './components/Marquee'
 import Nav from './components/Nav'
 import Projects from './components/Projects'
+import { startGsapFx } from './lib/gsapFx'
 import { startMagnetic, startSmoothScroll } from './lib/motion'
 
 export default function App() {
@@ -17,9 +18,11 @@ export default function App() {
     window.__app = true // tells public/pre.js the bundle booted
     const stopScroll = startSmoothScroll()
     const stopMagnetic = startMagnetic()
+    const stopGsap = startGsapFx()
     return () => {
       stopScroll()
       stopMagnetic()
+      stopGsap()
     }
   }, [])
 
