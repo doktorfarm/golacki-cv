@@ -113,6 +113,7 @@ export default function Hero() {
       const v = Math.min(1, Math.max(0, (p - 0.62) / 0.26))
       veil.current.style.opacity = String(v * v * (3 - 2 * v))
     }
+    scene.current?.setCovered?.(p >= 0.89) // the veil is fully closed from 88%
   }, [])
   useScrollProgress(dive, apply, 'sticky')
 

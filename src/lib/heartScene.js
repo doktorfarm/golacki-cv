@@ -201,13 +201,30 @@ const heartVert = /* glsl */ `
   uniform float uPulseAge;
   uniform float uPulseAmp;
   uniform vec3 uPtr;
+  uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
   attribute vec3 aNormal;
   varying vec3 vN;
   varying vec3 vV;
   varying vec3 vObj;
   varying float vSqueeze;
+  varying vec3 vPlasma;
+  varying float vNz;
   ${NOISE}
   void main() {
+    // plasma flowing through the muscle: worked out per vertex (about 28k of them) rather than
+    // per pixel, which kept the GPU busy when the heart filled the screen during the dive
+    vec3 w = position * 1.5 + vec3(0.0, 0.0, uTime * 0.22);
+    vec2 o1 = vec2(fbm(w), fbm(w + vec3(5.2, 1.3, 2.7)));
+    float pf = fbm(w + 3.5 * vec3(o1, 0.0) + vec3(1.7, 9.2, 0.0));
+    float o2 = vnoise(w * 2.0 + 4.0 * vec3(o1, 0.0));
+    vec3 deep = mix(vec3(0.05, 0.03, 0.22), uC1 * 0.35, 0.5);
+    vec3 plasma = mix(deep, uC2, smoothstep(0.25, 0.75, pf));
+    plasma = mix(plasma, uC3 * 1.15, smoothstep(0.42, 0.72, o2));
+    plasma = mix(plasma, uC0 * 1.1, smoothstep(0.5, 0.8, o1.y) * 0.75);
+    plasma = mix(plasma, deep * 0.6, smoothstep(0.45, 0.2, pf) * 0.6);
+    vPlasma = plasma + vec3(1.0, 0.9, 1.0) * pow(smoothstep(0.6, 1.0, pf), 3.0) * 0.35;
+    vNz = vnoise(position * 3.0 + vec3(uTime * 0.5));
+
     vec3 p = position;
     vec3 n = normalize(aNormal);
     // systole: the lower (ventricular) part squeezes in, the apex rises and twists
@@ -244,7 +261,8 @@ const heartFrag = /* glsl */ `
   varying vec3 vV;
   varying vec3 vObj;
   varying float vSqueeze;
-  ${NOISE}
+  varying vec3 vPlasma;
+  varying float vNz;
   void main() {
     vec3 n = normalize(vN);
     bool front = gl_FrontFacing;
@@ -252,23 +270,13 @@ const heartFrag = /* glsl */ `
     float f = 1.0 - abs(dot(n, normalize(vV)));        // 0 facing, 1 at the silhouette
     float t = uTime;
 
-    // plasma flowing through the muscle
-    vec3 w = vObj * 1.5 + vec3(0.0, 0.0, t * 0.22);
-    vec3 o1 = vec3(fbm(w), fbm(w + vec3(5.2, 1.3, 2.7)), 0.0);
-    float pf = fbm(w + 3.5 * o1 + vec3(1.7, 9.2, 0.0));
-    vec3 o2 = vec3(vnoise(w * 2.0 + 4.0 * o1), 0.0, 0.0);
-    vec3 deep = mix(vec3(0.05, 0.03, 0.22), uC1 * 0.35, 0.5);
-    vec3 plasma = mix(deep, uC2, smoothstep(0.25, 0.75, pf));
-    plasma = mix(plasma, uC3 * 1.15, smoothstep(0.42, 0.72, o2.x));
-    plasma = mix(plasma, uC0 * 1.1, smoothstep(0.5, 0.8, o1.y) * 0.75);
-    plasma = mix(plasma, deep * 0.6, smoothstep(0.45, 0.2, pf) * 0.6);
-    plasma += vec3(1.0, 0.9, 1.0) * pow(smoothstep(0.6, 1.0, pf), 3.0) * 0.35;
+    vec3 plasma = vPlasma;
 
     // body: plasma seen through glass, brighter where the wall squeezes
     vec3 body = plasma * (0.12 + 0.3 * (1.0 - f)) * (1.0 + vSqueeze * 0.5);
 
     // several thin rims along the silhouette, each wobbling on its own
-    float nz = vnoise(vObj * 3.0 + vec3(t * 0.5));
+    float nz = vNz;
     float r1 = exp(-abs(f - (0.93 + (nz - 0.5) * 0.05)) * 38.0);
     float r2 = exp(-abs(f - (0.80 + sin(vObj.y * 9.0 + t * 1.8) * 0.04)) * 30.0);
     float r3 = exp(-abs(f - (0.66 + sin(vObj.x * 7.0 - t * 1.3) * 0.05)) * 26.0);
@@ -376,7 +384,7 @@ function quality(width) {
 export function createScene(canvas, { palette, heartUrl, reducedMotion = false, onFirstFrame, onLayout, onTick, onBeat } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.setClearColor(new Color().setRGB(0.00016, 0.00016, 0.0002, LinearSRGBColorSpace), 1);
-  let dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(dpr);
 
   const scene = new Scene();
@@ -674,6 +682,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     ph -= Math.floor(ph);
     return 0.12 * gauss(ph, 0.1, 0.028) - 0.15 * gauss(ph, 0.205, 0.01) + gauss(ph, 0.235, 0.013) - 0.28 * gauss(ph, 0.265, 0.012) + 0.24 * gauss(ph, 0.44, 0.045);
   };
+  let covered = false;
   const io = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     if (visible) start();
@@ -684,7 +693,7 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
 
   function frame(now) {
     raf = 0;
-    if (!visible || document.hidden) return;
+    if (!visible || covered || document.hidden) return;
     const raw = Math.min((now - last) / 1000, 0.25);
     const dt = Math.min(raw, 0.05);
     last = now;
@@ -763,10 +772,11 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     // Adaptive resolution after warm-up
     frames++;
     if (dt > 0.024) slow++;
-    if (frames === 90) {
-      slowWindows = now - bootAt > 3000 && slow > 60 ? slowWindows + 1 : 0;
-      if (slowWindows >= 2 && steps < 2 && dpr > 1) {
-        dpr = Math.max(1, dpr - 0.25);
+    if (frames === 60) {
+      // two seconds of mostly slow frames → render at a lower resolution (down to 0.75)
+      slowWindows = now - bootAt > 3000 && slow > 30 ? slowWindows + 1 : 0;
+      if (slowWindows >= 1 && steps < 4 && dpr > 0.75) {
+        dpr = Math.max(0.75, dpr - 0.25);
         steps++;
         slowWindows = 0;
         renderer.setPixelRatio(dpr);
@@ -799,6 +809,12 @@ export function createScene(canvas, { palette, heartUrl, reducedMotion = false, 
     },
     setScroll(p) {
       scroll = p;
+    },
+    // the page covers the canvas completely (the veil at the end of the dive): stop drawing
+    setCovered(c) {
+      if (c === covered) return;
+      covered = c;
+      if (!c) start();
     },
     dispose() {
       disposed = true;
