@@ -170,6 +170,12 @@ export const contact = {
 export const publications = [
   {
     year: '2026',
+    title: 'Congenital pneumonia requiring ECMO extracorporeal support after emergency neonatal infradiaphragmatic total anomalous pulmonary venous return correction',
+    venue: 'Ginekologia Polska, first author, submitted',
+    url: TODO, // DOI link once published
+  },
+  {
+    year: '2026',
     title: 'Hybrid mitral-Melody valve implantation as a long-term bridge in a child with critical endocarditis: 8-years survival to definitive procedure',
     venue: 'Author',
     url: TODO, // DOI link once published
